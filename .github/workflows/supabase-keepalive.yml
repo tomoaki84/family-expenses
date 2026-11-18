@@ -1,0 +1,40 @@
+name: Supabase Keep Alive
+
+on:
+  schedule:
+    # Run every 6 hours (4 times a day) to maintain sufficient Supabase DB activity
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase or Vercel keepalive endpoint
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          KEEPALIVE_URL: ${{ secrets.KEEPALIVE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
+            for target in "app_settings?select=key&limit=1" "expenses?select=id&limit=1" "settlement_history?select=id&limit=1"; do
+              curl --fail-with-body --silent --show-error \
+                "$SUPABASE_URL/rest/v1/$target" \
+                -H "apikey: $SUPABASE_ANON_KEY" \
+                -H "Authorization: Bearer $SUPABASE_ANON_KEY" > /dev/null
+            done
+            echo "Supabase REST keepalive succeeded."
+          elif [ -n "$KEEPALIVE_URL" ]; then
+            if [ -n "$CRON_SECRET" ]; then
+              curl --fail-with-body --silent --show-error \
+                "$KEEPALIVE_URL" \
+                -H "Authorization: Bearer $CRON_SECRET"
+            else
+              curl --fail-with-body --silent --show-error "$KEEPALIVE_URL"
+            fi
+            echo ""
+            echo "Vercel keepalive endpoint succeeded."
+          else
+            echo "Skipping GitHub Actions keepalive: set (SUPABASE_URL & SUPABASE_ANON_KEY) or KEEPALIVE_URL in GitHub Secrets to enable."
+          fi

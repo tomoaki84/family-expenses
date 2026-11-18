@@ -901,3 +901,45 @@ function testExportToSpreadsheet() {
   const result = exportToSpreadsheet();
   console.log(result);
 }
+
+/**
+ * Supabase 無料プランの自動停止（7日間無アクセスによるPause）防止用 Keep-Alive
+ * GASの「トリガー」から時間主導型（例: 6時間おき）で定期実行する想定
+ */
+function keepAliveSupabase() {
+  const sbUrl = getEnv('SUPABASE_URL');
+  const sbKey = getEnv('SUPABASE_ANON_KEY');
+  if (!sbUrl || !sbKey) {
+    console.error('keepAliveSupabase: SUPABASE_URL or SUPABASE_ANON_KEY is not set');
+    return { ok: false, error: 'Missing Supabase credentials' };
+  }
+
+  const targets = [
+    `${sbUrl}/rest/v1/app_settings?select=key&limit=1`,
+    `${sbUrl}/rest/v1/expenses?select=id&limit=1`,
+    `${sbUrl}/rest/v1/settlement_history?select=id&limit=1`
+  ];
+
+  const options = {
+    method: 'get',
+    headers: {
+      'apikey': sbKey,
+      'Authorization': `Bearer ${sbKey}`
+    },
+    muteHttpExceptions: true
+  };
+
+  for (const url of targets) {
+    const res = UrlFetchApp.fetch(url, options);
+    const code = res.getResponseCode();
+    if (code < 200 || code >= 300) {
+      const msg = `keepAliveSupabase failed (${code}): ${url}`;
+      console.error(msg, res.getContentText());
+      throw new Error(msg);
+    }
+  }
+
+  const timestamp = new Date().toISOString();
+  console.log(`keepAliveSupabase succeeded at ${timestamp}`);
+  return { ok: true, checkedAt: timestamp };
+}
