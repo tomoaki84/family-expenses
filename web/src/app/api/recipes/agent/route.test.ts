@@ -7,10 +7,11 @@ vi.mock('server-only', () => ({}));
 vi.mock('@supabase/supabase-js', () => ({ createClient }));
 
 import { GET as list } from './route';
-import { GET as detail, PATCH as update } from './[id]/route';
+import * as agentDetailRoute from './[id]/route';
 import { POST as publish } from '../[id]/publish/route';
 import type { RecipeContent, RecipeDetail, RecipeSummary } from '../../../../lib/recipeTypes';
 
+const { GET: detail, PATCH: update } = agentDetailRoute;
 const token = 'sample-agent-token';
 const id = 'fca92426-83da-4c0d-a647-76f7b3809b63';
 const context = { params: Promise.resolve({ id }) };
@@ -58,6 +59,10 @@ describe('recipe agent API', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  it('does not expose a DELETE handler', () => {
+    expect(agentDetailRoute).not.toHaveProperty('DELETE');
   });
 
   it.each([null, 'Bearer line-id-token', `Basic ${token}`])('rejects invalid authorization %s', async (header) => {
@@ -154,9 +159,10 @@ describe('recipe agent API', () => {
     const response = await update(request(`/${id}`, 'PATCH', { updated_at, ...changes }), context);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ updated_at: newVersion });
-    expect(rpc).toHaveBeenCalledWith('change_recipe_draft', {
+    expect(rpc).toHaveBeenCalledWith('change_recipe', {
       recipe_id: id, expected_updated_at: updated_at,
       payload: { ...content, ...changes, title: '修正版' },
+      draft_only: true,
     });
   });
 

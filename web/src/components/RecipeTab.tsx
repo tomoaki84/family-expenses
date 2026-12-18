@@ -121,7 +121,9 @@ function RecipeEditor({ recipe, busy, onCancel, onSave }: {
         </section>
 
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={primary}>{busy ? '保存中…' : '下書きを保存'}</button>
+          <button type="submit" className={primary}>
+            {busy ? '保存中…' : recipe.status === 'draft' ? '下書きを保存' : '変更を保存'}
+          </button>
           <button type="button" className={button} onClick={onCancel}>キャンセル</button>
         </div>
       </fieldset>
@@ -254,7 +256,21 @@ export function RecipeTab({ registration }: { registration: boolean }) {
       setSelected(updated);
       setRecipes((previous) => previous.map((row) => row.id === updated.id ? updated : row));
       setEditing(false);
-      setNotice(content ? '下書きを保存しました。' : 'レシピを公開しました。');
+      setNotice(content
+        ? (recipe.status === 'draft' ? '下書きを保存しました。' : '変更を保存しました。')
+        : 'レシピを公開しました。');
+    });
+  }
+
+  function deleteRecipe(recipe: RecipeDetail) {
+    if (!window.confirm(`「${recipe.title || '無題のレシピ'}」を削除しますか？\n削除したレシピは元に戻せません。`)) return;
+
+    void perform(async () => {
+      await recipeRequest<{ deleted: true }>(`/${recipe.id}`, 'DELETE');
+      setRecipes((previous) => previous.filter((row) => row.id !== recipe.id));
+      setSelected(null);
+      setNotice('レシピを削除しました。');
+      await loadList();
     });
   }
 
@@ -293,11 +309,17 @@ export function RecipeTab({ registration }: { registration: boolean }) {
               setEditing(false);
               void perform(loadList);
             }}>一覧に戻る</button>
+            {!editing && (
+              <button type="button" className={button} disabled={busy} onClick={() => setEditing(true)}>
+                {selected.status === 'draft' ? '下書きを修正' : '修正'}
+              </button>
+            )}
             {selected.status === 'draft' && !editing && (
-              <>
-                <button type="button" className={button} disabled={busy} onClick={() => setEditing(true)}>下書きを修正</button>
-                <button type="button" className={primary} disabled={busy} onClick={() => saveRecipe(selected)}>公開する</button>
-              </>
+              <button type="button" className={primary} disabled={busy} onClick={() => saveRecipe(selected)}>公開する</button>
+            )}
+            {!editing && (
+              <button type="button" className={`${button} text-rose-700`} disabled={busy}
+                onClick={() => deleteRecipe(selected)}>削除</button>
             )}
           </div>
           {editing ? (

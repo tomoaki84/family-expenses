@@ -2,10 +2,9 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
-import { MAX_RECIPE_PHOTO_UPLOAD_BYTES, RECIPE_PHOTO_MIME_TYPES } from '../../../lib/recipePhoto';
+import { MAX_RECIPE_PHOTO_UPLOAD_BYTES, RECIPE_PHOTO_BUCKET, RECIPE_PHOTO_MIME_TYPES } from '../../../lib/recipePhoto';
 import { draftConflict, recipeNotFound, reply, validId, validVersion } from './_server';
 
-const BUCKET = 'recipe-photos';
 const MAX_OUTPUT_BYTES = 250 * 1024;
 const MAX_INPUT_PIXELS = 25_000_000;
 
@@ -109,7 +108,7 @@ export async function putRecipePhoto(db: SupabaseClient, request: Request, id: s
     return reply({ error: '2,500万画素以下の有効な静止画を指定してください。' }, 422);
   }
 
-  const bucket = db.storage.from(BUCKET);
+  const bucket = db.storage.from(RECIPE_PHOTO_BUCKET);
   const folder = id.toLowerCase();
   const path = `${folder}/${randomUUID()}.webp`;
   const { data: { publicUrl } } = bucket.getPublicUrl(path);

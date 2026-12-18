@@ -169,7 +169,7 @@ const invalidMutation = () => reply({ error: 'リクエストの形式または�
 const invalidContent = () => reply({ error: '材料名・分量・手順の入力と件数を確認してください。' }, 400);
 export const draftConflict = () => reply({ error: 'レシピは更新されています。一覧から開き直してください。' }, 409);
 
-export async function changeDraft(request: Request, id: string, publish: boolean) {
+export async function changeLiffRecipe(request: Request, id: string, publish: boolean) {
   return withRecipeDb(request, async (db) => {
     if (!validId(id)) return recipeNotFound();
     const input = await readMutation(request);
@@ -178,7 +178,7 @@ export async function changeDraft(request: Request, id: string, publish: boolean
     const payload = publish ? null : parseContent(input);
     if (!publish && !payload) return invalidContent();
 
-    return saveDraftChange(db, id, input.updated_at, payload);
+    return saveRecipeChange(db, id, input.updated_at, payload, publish);
   });
 }
 
@@ -207,16 +207,17 @@ export async function updateAgentDraft(db: SupabaseClient, request: Request, id:
   if (!payload) return invalidContent();
 
   // RPC が行ロック下で更新日時と下書き状態を確認する。
-  return saveDraftChange(db, id, updated_at, payload);
+  return saveRecipeChange(db, id, updated_at, payload, true);
 }
 
-async function saveDraftChange(
-  db: SupabaseClient, id: string, version: string, payload: RecipeContent | null,
+async function saveRecipeChange(
+  db: SupabaseClient, id: string, version: string, payload: RecipeContent | null, draftOnly: boolean,
 ) {
-  const { data, error } = await db.rpc('change_recipe_draft', {
+  const { data, error } = await db.rpc('change_recipe', {
     recipe_id: id,
     expected_updated_at: version,
     payload,
+    draft_only: draftOnly,
   });
   if (error) throw error;
 
