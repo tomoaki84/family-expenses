@@ -7,7 +7,10 @@ const { createClient, rpc, verifyLiffIdToken } = vi.hoisted(() => ({
 }));
 vi.mock('server-only', () => ({}));
 vi.mock('@supabase/supabase-js', () => ({ createClient }));
-vi.mock('../../../lib/auth', () => ({ verifyLiffIdToken }));
+vi.mock('../../../lib/auth', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../lib/auth')>(),
+  verifyLiffIdToken,
+}));
 
 import { GET as list } from './route';
 import { GET as detail, PATCH } from './[id]/route';

@@ -1,6 +1,6 @@
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
-import { verifyRecipeAgentToken } from '../../../../lib/auth';
+import { readBearerToken, verifyRecipeAgentToken } from '../../../../lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -110,9 +110,7 @@ function validateRecipe(input: unknown) {
 }
 
 export async function POST(request: Request) {
-  const authorization = request.headers.get('authorization');
-  const token = authorization?.match(/^Bearer +([^\s,]+)$/i)?.[1];
-  if (!verifyRecipeAgentToken(token)) {
+  if (!verifyRecipeAgentToken(readBearerToken(request))) {
     return Response.json({ error: 'Unauthorized' }, {
       status: 401,
       headers: { 'WWW-Authenticate': 'Bearer' },

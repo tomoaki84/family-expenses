@@ -1,7 +1,7 @@
 import 'server-only';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { verifyLiffIdToken } from '../../../lib/auth';
-import { MAX_RECIPE_ITEMS, type RecipeContent, type RecipeIngredient } from '../../../lib/recipeTypes';
+import { readBearerToken, verifyLiffIdToken, verifyRecipeAgentToken } from '../../../lib/auth';
+import { MAX_RECIPE_ITEMS, type RecipeContent, type RecipeDetail, type RecipeIngredient, type RecipeSummary } from '../../../lib/recipeTypes';
 
 export function reply(body: object, status = 200, headers?: Record<string, string>) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
@@ -11,13 +11,26 @@ export async function withRecipeDb(
   request: Request,
   handler: (db: SupabaseClient) => Promise<Response>,
 ) {
-  const token = request.headers.get('authorization')?.match(/^Bearer +([^\s,]+)$/i)?.[1];
-  if (!(await verifyLiffIdToken(token))) {
+  if (!(await verifyLiffIdToken(readBearerToken(request)))) {
     return reply({ error: 'LINEの認証情報を確認できません。LIFFを開き直してください。' }, 401, {
       'WWW-Authenticate': 'Bearer',
     });
   }
 
+  return runWithRecipeDb(handler);
+}
+
+export async function withAgentRecipeDb(
+  request: Request,
+  handler: (db: SupabaseClient) => Promise<Response>,
+) {
+  if (!verifyRecipeAgentToken(readBearerToken(request))) {
+    return reply({ error: 'Unauthorized' }, 401, { 'WWW-Authenticate': 'Bearer' });
+  }
+  return runWithRecipeDb(handler);
+}
+
+async function runWithRecipeDb(handler: (db: SupabaseClient) => Promise<Response>) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return reply({ error: 'レシピの接続設定がありません。' }, 503);
@@ -103,40 +116,120 @@ async function readMutation(request: Request) {
   }
 }
 
+export async function listRecipes(db: SupabaseClient, search = '', draftOnly = false) {
+  const recipes: RecipeSummary[] = [];
+  const batchSize = 100;
+  for (let offset = 0; ; offset += batchSize) {
+    const query = db.from('recipes')
+      .select('id,title,status,ingredients:recipe_ingredients(name)')
+      .order('created_at', { ascending: false })
+      .order('id');
+    if (draftOnly) query.eq('status', 'draft');
+
+    const { data, error } = await query.range(offset, offset + batchSize - 1)
+      .returns<RecipeSummary[]>();
+    if (error) throw error;
+    for (const recipe of data) {
+      if (!search || recipe.title.toLowerCase().includes(search) ||
+        recipe.ingredients.some(({ name }) => name.toLowerCase().includes(search))) {
+        recipes.push(recipe);
+      }
+    }
+    if (data.length < batchSize) return reply({ recipes });
+  }
+}
+
+async function readRecipe(db: SupabaseClient, id: string) {
+  const { data, error } = await db.from('recipes')
+    .select('id,title,source_text,source_url,servings_text,status,memo,updated_at,ingredients:recipe_ingredients(name,quantity_text,amount,unit),steps:recipe_steps(body)')
+    .eq('id', id)
+    .order('sort_order', { referencedTable: 'ingredients' })
+    .order('sort_order', { referencedTable: 'steps' })
+    .maybeSingle()
+    .overrideTypes<RecipeDetail, { merge: false }>();
+  if (error) throw error;
+  return data;
+}
+
+const recipeNotFound = () => reply({ error: 'レシピが見つかりません。' }, 404);
+
+export async function getRecipe(db: SupabaseClient, id: string) {
+  if (!validId(id)) return recipeNotFound();
+  const recipe = await readRecipe(db, id);
+  return recipe ? reply({ recipe }) : recipeNotFound();
+}
+
+function validVersion(version: unknown): version is string {
+  return typeof version === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(version) &&
+    Number.isFinite(Date.parse(version));
+}
+
+const invalidMutation = () => reply({ error: 'リクエストの形式またはサイズが無効です。' }, 400);
+const invalidContent = () => reply({ error: '材料名・分量・手順の入力と件数を確認してください。' }, 400);
+const draftConflict = () => reply({ error: 'レシピは更新されています。一覧から開き直してください。' }, 409);
+
 export async function changeDraft(request: Request, id: string, publish: boolean) {
   return withRecipeDb(request, async (db) => {
-    if (!validId(id)) return reply({ error: 'レシピが見つかりません。' }, 404);
+    if (!validId(id)) return recipeNotFound();
     const input = await readMutation(request);
-    const version = input?.updated_at;
-    if (
-      !input || typeof version !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(version) ||
-      !Number.isFinite(Date.parse(version))
-    ) return reply({ error: 'リクエストの形式またはサイズが無効です。' }, 400);
+    if (!input || !validVersion(input.updated_at)) return invalidMutation();
 
     const payload = publish ? null : parseContent(input);
-    if (!publish && !payload) {
-      return reply({ error: '材料名・分量・手順の入力と件数を確認してください。' }, 400);
-    }
+    if (!publish && !payload) return invalidContent();
 
-    const { data, error } = await db.rpc('change_recipe_draft', {
-      recipe_id: id,
-      expected_updated_at: version,
-      payload,
-    });
-    if (error) throw error;
-
-    switch (data?.result) {
-      case 'ok':
-        return reply({ updated_at: data.updated_at });
-      case 'missing':
-        return reply({ error: 'レシピが見つかりません。' }, 404);
-      case 'conflict':
-        return reply({ error: 'レシピは更新されています。一覧から開き直してください。' }, 409);
-      case 'incomplete':
-        return reply({ error: '公開にはタイトル・材料1件以上・手順1件以上が必要です。' }, 422);
-      default:
-        throw new Error('Unexpected recipe result');
-    }
+    return saveDraftChange(db, id, input.updated_at, payload);
   });
+}
+
+const editableFields = new Set([
+  'title', 'source_text', 'source_url', 'servings_text', 'memo', 'ingredients', 'steps',
+]);
+
+export async function updateAgentDraft(db: SupabaseClient, request: Request, id: string) {
+  if (!validId(id)) return recipeNotFound();
+  const input = await readMutation(request);
+  if (!input || !validVersion(input.updated_at)) return invalidMutation();
+
+  const { updated_at, ...changes } = input;
+  const fields = Object.keys(changes);
+  if (!fields.length || fields.some((field) => !editableFields.has(field))) return invalidMutation();
+
+  const current = await readRecipe(db, id);
+  if (!current) return recipeNotFound();
+  if (current.status !== 'draft') {
+    return reply({ error: '公開済みのレシピは修正できません。' }, 409);
+  }
+
+  if (current.updated_at !== updated_at) return draftConflict();
+
+  const payload = parseContent({ ...current, ...changes });
+  if (!payload) return invalidContent();
+
+  // RPC が行ロック下で更新日時と下書き状態を確認する。
+  return saveDraftChange(db, id, updated_at, payload);
+}
+
+async function saveDraftChange(
+  db: SupabaseClient, id: string, version: string, payload: RecipeContent | null,
+) {
+  const { data, error } = await db.rpc('change_recipe_draft', {
+    recipe_id: id,
+    expected_updated_at: version,
+    payload,
+  });
+  if (error) throw error;
+
+  switch (data?.result) {
+    case 'ok':
+      return reply({ updated_at: data.updated_at });
+    case 'missing':
+      return recipeNotFound();
+    case 'conflict':
+      return draftConflict();
+    case 'incomplete':
+      return reply({ error: '公開にはタイトル・材料1件以上・手順1件以上が必要です。' }, 422);
+    default:
+      throw new Error('Unexpected recipe result');
+  }
 }

@@ -44,6 +44,10 @@ export async function verifyLiffIdToken(
   }
 }
 
+export function readBearerToken(request: Request): string | undefined {
+  return request.headers.get('authorization')?.match(/^Bearer +([^\s,]+)$/i)?.[1];
+}
+
 export function verifyRecipeAgentToken(token: string | null | undefined): boolean {
   const expectedToken = process.env.RECIPE_AGENT_TOKEN;
   if (!token || !expectedToken) {
