@@ -1,6 +1,7 @@
 interface LiffSdk {
   init(options: { liffId: string }): Promise<void>;
   getIDToken(): string | null;
+  isInClient?(): boolean;
 }
 
 const LIFF_SDK_URL = 'https://static.line-scdn.net/liff/edge/versions/2.31.1/sdk.js';
@@ -8,8 +9,9 @@ let initialization: Promise<LiffSdk> | undefined;
 
 async function initializeLiff(): Promise<LiffSdk> {
   const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
-  if (!liffId) throw new Error('レシピのLIFF接続設定がありません。');
+  if (!liffId) throw new Error('レシピのLIFF接続設定がありません。（NEXT_PUBLIC_LIFF_ID: 未設定）');
 
+  const idFormat = /^\d+-[A-Za-z0-9]+$/.test(liffId) ? '数字-英数字' : '数字-英数字の形式と不一致';
   const browser = window as Window & { liff?: LiffSdk };
   if (!browser.liff) {
     await new Promise<void>((resolve, reject) => {
@@ -20,7 +22,7 @@ async function initializeLiff(): Promise<LiffSdk> {
       function fail() {
         window.clearTimeout(timer);
         script.remove();
-        reject(new Error('LIFF SDKを読み込めませんでした。'));
+        reject(new Error(`LIFF SDKを読み込めませんでした。（NEXT_PUBLIC_LIFF_ID: ${idFormat}、window.liff: なし）`));
       }
 
       script.onload = () => {
@@ -33,12 +35,33 @@ async function initializeLiff(): Promise<LiffSdk> {
   }
 
   const liff = browser.liff;
-  if (!liff) throw new Error('LIFF SDKを初期化できませんでした。');
+  if (!liff) {
+    throw new Error(`LIFF SDKを初期化できませんでした。（NEXT_PUBLIC_LIFF_ID: ${idFormat}、window.liff: なし）`);
+  }
+
+  let inClient = '取得不可';
+  try {
+    if (typeof liff.isInClient === 'function') inClient = String(liff.isInClient());
+  } catch {
+    // 診断情報を取得できなくても、初期化は続ける。
+  }
+
   try {
     await liff.init({ liffId });
     return liff;
-  } catch {
-    throw new Error('LINEとの接続に失敗しました。LIFFを開き直してください。');
+  } catch (error: unknown) {
+    const details = typeof error === 'object' && error !== null
+      ? error as { code?: unknown; message?: unknown }
+      : undefined;
+    const code = typeof details?.code === 'string' || typeof details?.code === 'number'
+      ? details.code
+      : '取得不可';
+    const message = typeof details?.message === 'string' ? details.message : error;
+    throw new Error(
+      'LINEとの接続に失敗しました。LIFFを開き直してください。' +
+      `（code: ${code}、message: ${typeof message === 'string' && message ? message : '取得不可'}、` +
+      `NEXT_PUBLIC_LIFF_ID: ${idFormat}、window.liff: あり、liff.isInClient(): ${inClient}）`,
+    );
   }
 }
 
