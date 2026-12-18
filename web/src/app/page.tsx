@@ -10,6 +10,8 @@ import { DashboardTab } from '../components/DashboardTab';
 import { ExpenseListTab } from '../components/ExpenseListTab';
 import { AnalyticsTab } from '../components/AnalyticsTab';
 import { SettingsTab } from '../components/SettingsTab';
+import { RecipeTab } from '../components/RecipeTab';
+import { readNavigation, type TabId } from '../lib/tabs';
 import { ExpenseEditModal } from '../components/ExpenseEditModal';
 
 // 初期フォールバック用のダミーデータ（Supabase未接続時用）
@@ -63,7 +65,8 @@ const INITIAL_MOCK_EXPENSES: Expense[] = [
 
 function MainContent() {
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'list' | 'analytics' | 'settings'>('dashboard');
+  const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [recipeRegistration, setRecipeRegistration] = useState(0);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [settings, setSettings] = useState<Record<string, string>>({
     default_split_ratio: '6:4',
@@ -78,41 +81,8 @@ function MainContent() {
 
   // URLパラメータ（?tab=settings や LINE LIFF特有の ?liff.state=%3Ftab%3Dsettings など）の反映
   useEffect(() => {
-    let tabParam = searchParams.get('tab');
-    let editId = searchParams.get('edit');
-
-    // LINE LIFF 経由のリダイレクト時、パラメータは liff.state 内に格納される
-    const liffState = searchParams.get('liff.state');
-    if (liffState) {
-      try {
-        const decoded = decodeURIComponent(liffState);
-        const queryPart = decoded.includes('?') ? decoded.split('?')[1] : decoded.replace(/^\//, '');
-        const stateParams = new URLSearchParams(queryPart);
-        if (!tabParam && stateParams.get('tab')) {
-          tabParam = stateParams.get('tab');
-        }
-        if (!editId && stateParams.get('edit')) {
-          editId = stateParams.get('edit');
-        }
-        if (!tabParam && ['dashboard', 'list', 'analytics', 'settings'].includes(decoded.replace(/^[/#?]+/, ''))) {
-          tabParam = decoded.replace(/^[/#?]+/, '');
-        }
-      } catch (e) {
-        console.warn('Failed to parse liff.state:', e);
-      }
-    }
-
-    // URLハッシュ (#settings 等) のフォールバック
-    if (!tabParam && typeof window !== 'undefined' && window.location.hash) {
-      const hashVal = window.location.hash.replace('#', '');
-      if (['dashboard', 'list', 'analytics', 'settings'].includes(hashVal)) {
-        tabParam = hashVal;
-      }
-    }
-
-    if (tabParam && ['dashboard', 'list', 'analytics', 'settings'].includes(tabParam)) {
-      setActiveTab(tabParam as any);
-    }
+    const { tab, editId } = readNavigation(searchParams, window.location.hash);
+    if (tab) setActiveTab(tab);
     if (editId && expenses.length > 0) {
       const target = expenses.find((e) => e.id === editId);
       if (target) {
@@ -323,7 +293,11 @@ function MainContent() {
     <>
       <Header
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={(tab) => {
+          setRecipeRegistration(0);
+          setActiveTab(tab);
+        }}
+        onRegisterRecipe={() => setRecipeRegistration((previous) => previous + 1)}
         onAddNewExpense={() => {
           setEditingExpense(null);
           setIsModalOpen(true);
@@ -331,7 +305,9 @@ function MainContent() {
       />
 
       <main className="flex-1 p-4 md:p-6 overflow-y-auto">
-        {loading ? (
+        {activeTab === 'recipes' ? (
+          <RecipeTab key={recipeRegistration} registration={recipeRegistration > 0} />
+        ) : loading ? (
           <div className="py-20 text-center text-xs text-slate-400">
             データを読み込み中...
           </div>

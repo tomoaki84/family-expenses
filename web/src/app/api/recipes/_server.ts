@@ -1,0 +1,142 @@
+import 'server-only';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { verifyLiffIdToken } from '../../../lib/auth';
+import { MAX_RECIPE_ITEMS, type RecipeContent, type RecipeIngredient } from '../../../lib/recipeTypes';
+
+export function reply(body: object, status = 200, headers?: Record<string, string>) {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
+}
+
+export async function withRecipeDb(
+  request: Request,
+  handler: (db: SupabaseClient) => Promise<Response>,
+) {
+  const token = request.headers.get('authorization')?.match(/^Bearer +([^\s,]+)$/i)?.[1];
+  if (!(await verifyLiffIdToken(token))) {
+    return reply({ error: 'LINEの認証情報を確認できません。LIFFを開き直してください。' }, 401, {
+      'WWW-Authenticate': 'Bearer',
+    });
+  }
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return reply({ error: 'レシピの接続設定がありません。' }, 503);
+
+  try {
+    const db = createClient(url, key, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+    return await handler(db);
+  } catch {
+    return reply({ error: 'レシピの処理に失敗しました。' }, 500);
+  }
+}
+
+export const validId = (id: string) =>
+  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isText(value: unknown, max = 4096): value is string {
+  return typeof value === 'string' && value.length <= max && !/[\u0000\uD800-\uDFFF]/u.test(value);
+}
+
+function isNullableText(value: unknown): value is string | null {
+  return value === null || isText(value);
+}
+
+function parseContent(input: Record<string, unknown>): RecipeContent | null {
+  const { title, source_text, source_url, servings_text, memo, ingredients, steps } = input;
+  if (
+    !isText(title, 200) || !isText(source_text) || !isNullableText(source_url) ||
+    !isText(servings_text) || !isNullableText(memo) || !Array.isArray(ingredients) ||
+    ingredients.length > MAX_RECIPE_ITEMS || !Array.isArray(steps) || steps.length > MAX_RECIPE_ITEMS
+  ) return null;
+
+  const parsedIngredients: RecipeIngredient[] = [];
+  for (const item of ingredients) {
+    if (!isRecord(item)) return null;
+    const { name, quantity_text, amount, unit } = item;
+    if (
+      !isText(name) || !name.trim() || !isText(quantity_text) || !quantity_text.trim() ||
+      !isNullableText(unit) || (amount !== null && (typeof amount !== 'number' || !Number.isFinite(amount)))
+    ) return null;
+    parsedIngredients.push({ name, quantity_text, amount, unit });
+  }
+
+  const parsedSteps: RecipeContent['steps'] = [];
+  for (const step of steps) {
+    if (!isRecord(step) || !isText(step.body) || !step.body.trim()) return null;
+    parsedSteps.push({ body: step.body });
+  }
+
+  return { title: title.trim(), source_text, source_url, servings_text, memo,
+    ingredients: parsedIngredients, steps: parsedSteps };
+}
+
+async function readMutation(request: Request) {
+  // 取り込み済みの分量・単位をすべて明示して再保存できるよう余裕を持たせる。
+  const limit = 256 * 1024;
+  if (!request.body || Number(request.headers.get('content-length')) > limit) return null;
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0;
+  let json = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) throw new Error('Body size');
+      json += decoder.decode(value, { stream: true });
+    }
+    const input: unknown = JSON.parse(json + decoder.decode());
+    return isRecord(input) ? input : null;
+  } catch {
+    void reader.cancel().catch(() => {});
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function changeDraft(request: Request, id: string, publish: boolean) {
+  return withRecipeDb(request, async (db) => {
+    if (!validId(id)) return reply({ error: 'レシピが見つかりません。' }, 404);
+    const input = await readMutation(request);
+    const version = input?.updated_at;
+    if (
+      !input || typeof version !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(version) ||
+      !Number.isFinite(Date.parse(version))
+    ) return reply({ error: 'リクエストの形式またはサイズが無効です。' }, 400);
+
+    const payload = publish ? null : parseContent(input);
+    if (!publish && !payload) {
+      return reply({ error: '材料名・分量・手順の入力と件数を確認してください。' }, 400);
+    }
+
+    const { data, error } = await db.rpc('change_recipe_draft', {
+      recipe_id: id,
+      expected_updated_at: version,
+      payload,
+    });
+    if (error) throw error;
+
+    switch (data?.result) {
+      case 'ok':
+        return reply({ updated_at: data.updated_at });
+      case 'missing':
+        return reply({ error: 'レシピが見つかりません。' }, 404);
+      case 'conflict':
+        return reply({ error: 'レシピは更新されています。一覧から開き直してください。' }, 409);
+      case 'incomplete':
+        return reply({ error: '公開にはタイトル・材料1件以上・手順1件以上が必要です。' }, 422);
+      default:
+        throw new Error('Unexpected recipe result');
+    }
+  });
+}
