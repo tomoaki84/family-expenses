@@ -21,7 +21,7 @@ const content: RecipeContent = {
   ingredients: [{ name: '鶏ひき肉', quantity_text: '200g', amount: 200, unit: 'g' }],
   steps: [{ body: '鶏ひき肉をこねる。' }, { body: 'オーブンで焼く。' }],
 };
-const draft: RecipeDetail = { id, status: 'draft', updated_at, ...content };
+const draft: RecipeDetail = { id, status: 'draft', photo_url: null, updated_at, ...content };
 
 function request(path = '', method = 'GET', body?: object, authorization: string | null = `Bearer ${token}`) {
   const headers = new Headers();
@@ -90,8 +90,8 @@ describe('recipe agent API', () => {
 
   it('lists both statuses by default', async () => {
     const recipes: RecipeSummary[] = [
-      { id, title: draft.title, status: 'draft', ingredients: [{ name: '鶏ひき肉' }] },
-      { id: 'published', title: 'オムレツ', status: 'published', ingredients: [{ name: '卵' }] },
+      { id, title: draft.title, status: 'draft', photo_url: null, ingredients: [{ name: '鶏ひき肉' }] },
+      { id: 'published', title: 'オムレツ', status: 'published', photo_url: 'https://example.com/photo.webp', ingredients: [{ name: '卵' }] },
     ];
     const query = mockQuery(null, [recipes]);
     const response = await list(request());
@@ -99,10 +99,11 @@ describe('recipe agent API', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({ recipes });
     expect(query.eq).not.toHaveBeenCalled();
+    expect(query.select).toHaveBeenCalledWith(expect.stringContaining('photo_url'));
   });
 
   it('finds literal title or ingredient matches across batches with the draft filter', async () => {
-    const other: RecipeSummary = { id, title: '卵焼き', status: 'draft', ingredients: [{ name: '卵' }] };
+    const other: RecipeSummary = { id, title: '卵焼き', status: 'draft', photo_url: null, ingredients: [{ name: '卵' }] };
     const titleMatch = { ...other, title: 'Spicy %_Sauce' };
     const ingredientMatch = { ...other, ingredients: [{ name: 'ABC%_粉' }] };
     const query = mockQuery(null, [Array(100).fill(other), [titleMatch, ingredientMatch, other]]);
@@ -113,18 +114,19 @@ describe('recipe agent API', () => {
   });
 
   it('matches the title without regard to letter case and rejects invalid filters', async () => {
-    const recipe: RecipeSummary = { id, title: 'Spicy Sauce', status: 'draft', ingredients: [] };
+    const recipe: RecipeSummary = { id, title: 'Spicy Sauce', status: 'draft', photo_url: null, ingredients: [] };
     mockQuery(null, [[recipe]]);
     expect(await (await list(request('?q=spicy&draft_only=false'))).json()).toEqual({ recipes: [recipe] });
     expect((await list(request('?draft_only=yes'))).status).toBe(400);
   });
 
   it('returns published details with ingredients and steps in stored order', async () => {
-    const recipe: RecipeDetail = { ...draft, status: 'published' };
+    const recipe: RecipeDetail = { ...draft, status: 'published', photo_url: 'https://example.com/photo.webp' };
     const query = mockQuery(recipe);
     const response = await detail(request(`/${id}`), context);
     expect(await response.json()).toEqual({ recipe });
     expect(query.eq).toHaveBeenCalledWith('id', id);
+    expect(query.select).toHaveBeenCalledWith(expect.stringContaining('photo_url'));
     expect(query.order.mock.calls).toEqual([
       ['sort_order', { referencedTable: 'ingredients' }],
       ['sort_order', { referencedTable: 'steps' }],

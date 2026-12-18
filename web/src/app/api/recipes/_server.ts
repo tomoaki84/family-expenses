@@ -121,7 +121,7 @@ export async function listRecipes(db: SupabaseClient, search = '', draftOnly = f
   const batchSize = 100;
   for (let offset = 0; ; offset += batchSize) {
     const query = db.from('recipes')
-      .select('id,title,status,ingredients:recipe_ingredients(name)')
+      .select('id,title,status,photo_url,ingredients:recipe_ingredients(name)')
       .order('created_at', { ascending: false })
       .order('id');
     if (draftOnly) query.eq('status', 'draft');
@@ -141,7 +141,7 @@ export async function listRecipes(db: SupabaseClient, search = '', draftOnly = f
 
 async function readRecipe(db: SupabaseClient, id: string) {
   const { data, error } = await db.from('recipes')
-    .select('id,title,source_text,source_url,servings_text,status,memo,updated_at,ingredients:recipe_ingredients(name,quantity_text,amount,unit),steps:recipe_steps(body)')
+    .select('id,title,source_text,source_url,servings_text,status,memo,updated_at,photo_url,ingredients:recipe_ingredients(name,quantity_text,amount,unit),steps:recipe_steps(body)')
     .eq('id', id)
     .order('sort_order', { referencedTable: 'ingredients' })
     .order('sort_order', { referencedTable: 'steps' })
@@ -151,7 +151,7 @@ async function readRecipe(db: SupabaseClient, id: string) {
   return data;
 }
 
-const recipeNotFound = () => reply({ error: 'レシピが見つかりません。' }, 404);
+export const recipeNotFound = () => reply({ error: 'レシピが見つかりません。' }, 404);
 
 export async function getRecipe(db: SupabaseClient, id: string) {
   if (!validId(id)) return recipeNotFound();
@@ -159,7 +159,7 @@ export async function getRecipe(db: SupabaseClient, id: string) {
   return recipe ? reply({ recipe }) : recipeNotFound();
 }
 
-function validVersion(version: unknown): version is string {
+export function validVersion(version: unknown): version is string {
   return typeof version === 'string' &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(version) &&
     Number.isFinite(Date.parse(version));
@@ -167,7 +167,7 @@ function validVersion(version: unknown): version is string {
 
 const invalidMutation = () => reply({ error: 'リクエストの形式またはサイズが無効です。' }, 400);
 const invalidContent = () => reply({ error: '材料名・分量・手順の入力と件数を確認してください。' }, 400);
-const draftConflict = () => reply({ error: 'レシピは更新されています。一覧から開き直してください。' }, 409);
+export const draftConflict = () => reply({ error: 'レシピは更新されています。一覧から開き直してください。' }, 409);
 
 export async function changeDraft(request: Request, id: string, publish: boolean) {
   return withRecipeDb(request, async (db) => {

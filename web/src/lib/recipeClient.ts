@@ -65,7 +65,7 @@ async function initializeLiff(): Promise<LiffSdk> {
   }
 }
 
-export async function recipeRequest<T>(path = '', method = 'GET', body?: object): Promise<T> {
+export async function recipeRequest<T>(path = '', method = 'GET', body?: object, headers?: Record<string, string>): Promise<T> {
   initialization ??= initializeLiff().catch((error: unknown) => {
     initialization = undefined;
     throw error;
@@ -75,14 +75,16 @@ export async function recipeRequest<T>(path = '', method = 'GET', body?: object)
   const token = liff.getIDToken();
   if (!token) throw new Error('LINEアプリのLIFFリンクからレシピを開いてください。');
 
+  const isPhoto = body instanceof File;
   const response = await fetch(`/api/recipes${path}`, {
     method,
     cache: 'no-store',
     headers: {
       Authorization: `Bearer ${token}`,
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(body ? { 'Content-Type': isPhoto ? body.type : 'application/json' } : {}),
+      ...headers,
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: isPhoto ? body : body ? JSON.stringify(body) : undefined,
   });
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) throw new Error(result?.error ?? 'レシピの通信に失敗しました。');

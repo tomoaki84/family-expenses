@@ -19,6 +19,7 @@ export interface RecipeSummary {
   id: string;
   title: string;
   status: 'draft' | 'published';
+  photo_url: string | null;
   ingredients: { name: string }[];
 }
 

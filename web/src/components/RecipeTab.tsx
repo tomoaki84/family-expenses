@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { MAX_RECIPE_PHOTO_UPLOAD_BYTES, RECIPE_PHOTO_MIME_TYPES } from '../lib/recipePhoto';
 import { recipeRequest } from '../lib/recipeClient';
 import { MAX_RECIPE_ITEMS, type RecipeContent, type RecipeDetail, type RecipeSummary } from '../lib/recipeTypes';
 
@@ -139,6 +140,11 @@ function RecipeView({ recipe }: { recipe: RecipeDetail }) {
         <h2 className="text-xl font-bold">{recipe.title || '無題のレシピ'}</h2>
       </div>
 
+      {recipe.photo_url && (
+        <img src={recipe.photo_url} alt={`${recipe.title || 'レシピ'}の写真`}
+          className="max-h-96 w-full rounded-xl object-contain" decoding="async" />
+      )}
+
       <dl className="space-y-2 text-sm">
         {textFields.slice(1).map(({ key, label }) => recipe[key] && (
           <div key={key}>
@@ -252,6 +258,23 @@ export function RecipeTab({ registration }: { registration: boolean }) {
     });
   }
 
+  function savePhoto(recipe: RecipeDetail, photo: File) {
+    void perform(async () => {
+      if (!RECIPE_PHOTO_MIME_TYPES.includes(photo.type)) {
+        throw new Error('JPEG・PNG・WebPの画像を選択してください。');
+      }
+      if (photo.size > MAX_RECIPE_PHOTO_UPLOAD_BYTES) {
+        throw new Error('写真のサイズは4 MiB以下にしてください。');
+      }
+      const result = await recipeRequest<Pick<RecipeDetail, 'photo_url' | 'updated_at'>>(
+        `/${recipe.id}/photo`, 'PUT', photo, { 'X-Recipe-Updated-At': recipe.updated_at },
+      );
+      setSelected({ ...recipe, ...result });
+      setRecipes((previous) => previous.map((row) => row.id === recipe.id ? { ...row, ...result } : row));
+      setNotice('写真を保存しました。');
+    });
+  }
+
   const term = searchable(search.trim());
   const matches = recipes.filter((recipe) =>
     (!draftsOnly || recipe.status === 'draft') &&
@@ -280,7 +303,22 @@ export function RecipeTab({ registration }: { registration: boolean }) {
           {editing ? (
             <RecipeEditor recipe={selected} busy={busy} onCancel={() => setEditing(false)}
               onSave={(content) => saveRecipe(selected, content)} />
-          ) : <RecipeView key={selected.id} recipe={selected} />}
+          ) : (
+            <>
+              <RecipeView key={selected.id} recipe={selected} />
+              <label className={`${card} block space-y-2 text-sm`}>
+                <span className="block font-semibold">{selected.photo_url ? '写真を差し替え' : '写真を追加'}</span>
+                <span className="block text-slate-600">JPEG・PNG・WebP、4 MiBまで。選択すると保存します。</span>
+                <input type="file" accept={RECIPE_PHOTO_MIME_TYPES.join(',')} disabled={busy}
+                  className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:px-3 file:py-2"
+                  onChange={(event) => {
+                    const photo = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    if (photo) savePhoto(selected, photo);
+                  }} />
+              </label>
+            </>
+          )}
         </>
       ) : (
         <>
@@ -304,7 +342,13 @@ export function RecipeTab({ registration }: { registration: boolean }) {
               <li key={recipe.id}>
                 <button type="button" disabled={busy} onClick={() => openRecipe(recipe.id)}
                   className={`${card} flex w-full items-center justify-between gap-3 text-left hover:border-sky-500`}>
-                  <span className="min-w-0 break-words font-semibold">{recipe.title || '無題のレシピ'}</span>
+                  {recipe.photo_url && (
+                    <img src={recipe.photo_url} alt="" width={56} height={56} loading="lazy" decoding="async"
+                      className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                  )}
+                  <span className={`min-w-0 break-words font-semibold ${recipe.photo_url ? 'flex-1' : ''}`}>
+                    {recipe.title || '無題のレシピ'}
+                  </span>
                   <span className="shrink-0 text-xs text-slate-600">{recipe.status === 'draft' ? '下書き' : '公開済み'}</span>
                 </button>
               </li>
