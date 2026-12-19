@@ -80,6 +80,14 @@ export function calculateItemAdjustment(exp: Pick<Expense, 'amount' | 'payer' | 
   }
 }
 
+export function isJointAccountContribution(exp: Pick<Expense, 'entry_type' | 'title' | 'memo'>): boolean {
+  if (exp.entry_type === 'kotora_charge' || exp.entry_type === 'kotora_settle') return true;
+
+  // Excel移行分や手入力の明細では、送金の種別が保存されていないことがある。
+  const transfer = /送金|ことら\s*入金|(?:共同|家族(?:カード)?)口座(?:への?|に)?\s*入金/;
+  return transfer.test(exp.title) || transfer.test(exp.memo ?? '');
+}
+
 /**
  * 未精算の支出リストからネット要精算額を算出（ExcelのJ列・K列方式に準拠）
  */
@@ -89,6 +97,7 @@ export function calculateNetSettlement(
 ): NetSettlement {
   let tomoakiToYasuko = 0;
   let yasukoToTomoaki = 0;
+  const jointAccount = { tomoakiToYasuko: 0, yasukoToTomoaki: 0 };
   let totalExpenses = 0;
   let tomoakiTotalShare = 0;
   let yasukoTotalShare = 0;
@@ -99,8 +108,14 @@ export function calculateNetSettlement(
     yasukoTotalShare += exp.yasuko_amount;
 
     const { tomoakiAdj } = calculateItemAdjustment(exp);
-    tomoakiToYasuko += Math.max(tomoakiAdj, 0);
-    yasukoToTomoaki += Math.max(-tomoakiAdj, 0);
+    const toYasuko = Math.max(tomoakiAdj, 0);
+    const toTomoaki = Math.max(-tomoakiAdj, 0);
+    tomoakiToYasuko += toYasuko;
+    yasukoToTomoaki += toTomoaki;
+    if (isJointAccountContribution(exp)) {
+      jointAccount.tomoakiToYasuko += toYasuko;
+      jointAccount.yasukoToTomoaki += toTomoaki;
+    }
   }
 
   const difference = tomoakiToYasuko - yasukoToTomoaki;
@@ -117,6 +132,7 @@ export function calculateNetSettlement(
     unsettledCount: unsettledExpenses.length,
     tomoakiToYasuko,
     yasukoToTomoaki,
+    jointAccount,
     totalExpenses,
     tomoakiTotalShare,
     yasukoTotalShare,

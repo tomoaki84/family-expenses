@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { calculateItemAdjustment, calculateJointAccountDeposit } from '../lib/calculator';
+import { calculateItemAdjustment, calculateJointAccountDeposit, isJointAccountContribution } from '../lib/calculator';
 import { Expense, NetSettlement, SettlementMethod } from '../lib/types';
 import { ArrowRight, CheckCircle2, Plus, Receipt, Sparkles, Trash2, Edit3 } from 'lucide-react';
 
@@ -36,6 +36,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const deposit = settlementMethod === 'joint-account' ? calculateJointAccountDeposit(settlement) : null;
   const paymentDirection = deposit ? `${deposit.payer} → 共同口座` : settlement.direction;
   const paymentAmount = deposit?.amount ?? settlement.amount;
+  const directionTotals = [
+    { label: '康子 → 智明の合計', total: settlement.yasukoToTomoaki, jointAccount: settlement.jointAccount.yasukoToTomoaki },
+    { label: '智明 → 康子の合計', total: settlement.tomoakiToYasuko, jointAccount: settlement.jointAccount.tomoakiToYasuko },
+  ];
+  const showContributionBreakdown = directionTotals.some(({ jointAccount }) => jointAccount > 0);
 
   // 今月の支出集計
   const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
@@ -109,16 +114,31 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
 
           {settlement.unsettledCount > 0 ? (
-            <dl className="mt-3 space-y-1.5 rounded-xl bg-slate-950/20 px-3 py-2.5 text-sm">
-              <div className="flex justify-between gap-3">
-                <dt className="text-sky-100">康子 → 智明の合計</dt>
-                <dd className="font-semibold tabular-nums">{formatYen(settlement.yasukoToTomoaki)}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-sky-100">智明 → 康子の合計</dt>
-                <dd className="font-semibold tabular-nums">{formatYen(settlement.tomoakiToYasuko)}</dd>
-              </div>
-            </dl>
+            <div className="mt-3 divide-y divide-white/20 rounded-xl bg-slate-950/20 px-3 text-sm">
+              {directionTotals.map(({ label, total, jointAccount }) => (
+                <dl key={label} className="space-y-1 py-2">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-sky-100">{label}</dt>
+                    <dd className="font-semibold tabular-nums">{formatYen(total)}</dd>
+                  </div>
+                  {showContributionBreakdown && (
+                    <>
+                      <div className="flex justify-between gap-3 pl-2 text-xs text-sky-100">
+                        <dt>うち共同口座への入金分</dt>
+                        <dd className="tabular-nums">{formatYen(jointAccount)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3 pl-2 text-xs text-sky-100">
+                        <dt>それ以外</dt>
+                        <dd className="tabular-nums">{formatYen(total - jointAccount)}</dd>
+                      </div>
+                    </>
+                  )}
+                </dl>
+              ))}
+              {showContributionBreakdown && (
+                <p className="py-2 text-xs text-sky-100">内訳は各明細が精算額に反映される金額で集計</p>
+              )}
+            </div>
           ) : (
             <p className="mt-2 text-xs text-sky-100">未精算の明細はありません</p>
           )}
@@ -247,6 +267,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       {exp.date} · 割合 {exp.split_ratio}
                       {exp.memo && <span className="ml-2 text-slate-400">💬 {exp.memo}</span>}
                     </div>
+                    {isJointAccountContribution(exp) && (
+                      <span className="mt-1 inline-block rounded bg-sky-50 px-1.5 text-[11px] font-medium text-sky-800">
+                        共同口座への入金
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center space-x-3">

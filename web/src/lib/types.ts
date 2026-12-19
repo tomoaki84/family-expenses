@@ -49,6 +49,10 @@ export interface NetSettlement {
   unsettledCount: number;
   tomoakiToYasuko: number;
   yasukoToTomoaki: number;
+  jointAccount: {
+    tomoakiToYasuko: number;
+    yasukoToTomoaki: number;
+  };
   totalExpenses: number;
   tomoakiTotalShare: number;
   yasukoTotalShare: number;

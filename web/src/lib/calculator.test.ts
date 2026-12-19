@@ -128,6 +128,26 @@ describe('calculateNetSettlement', () => {
       yasukoToTomoaki: 400,
     });
   });
+
+  it('送金と共同口座入金を、各方向の精算調整額の内訳に集計すること', () => {
+    const expenses: Partial<Expense>[] = [
+      { payer: '智明', amount: 10000, tomoaki_amount: 6000, yasuko_amount: 4000, title: '送金', entry_type: 'expense' },
+      { payer: '康子', amount: 5000, tomoaki_amount: 3000, yasuko_amount: 2000, title: '振込', memo: '共同口座への入金' },
+      { payer: '康子', amount: 1000, tomoaki_amount: 600, yasuko_amount: 400, title: '振込', entry_type: 'kotora_charge' },
+      { payer: '康子', amount: 2000, tomoaki_amount: 1200, yasuko_amount: 800, title: '振込', entry_type: 'kotora_settle' },
+      { payer: '康子', amount: -1000, tomoaki_amount: -600, yasuko_amount: -400, title: '給付金入金', category: '収入/入金' },
+      { payer: '智明', amount: 6000, tomoaki_amount: 3600, yasuko_amount: 2400, title: 'スーパー' },
+    ];
+
+    const net = calculateNetSettlement(expenses as Expense[]);
+    expect(net).toMatchObject({
+      direction: '康子 ➔ 智明',
+      amount: 2200,
+      tomoakiToYasuko: 4800,
+      yasukoToTomoaki: 7000,
+      jointAccount: { tomoakiToYasuko: 4800, yasukoToTomoaki: 4000 },
+    });
+  });
 });
 
 describe('calculateJointAccountDeposit', () => {
