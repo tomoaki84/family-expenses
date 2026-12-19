@@ -126,6 +126,10 @@ export function calculateNetSettlement(
     tomoakiToYasuko: createBasisGroups(),
     yasukoToTomoaki: createBasisGroups(),
   };
+  const details: NetSettlement['details'] = {
+    tomoakiToYasuko: { personalAdvance: [], familyCard: [] },
+    yasukoToTomoaki: { personalAdvance: [], familyCard: [] },
+  };
   let totalExpenses = 0;
   let tomoakiTotalShare = 0;
   let yasukoTotalShare = 0;
@@ -149,6 +153,11 @@ export function calculateNetSettlement(
     }
 
     const direction = tomoakiAdj > 0 ? 'tomoakiToYasuko' : 'yasukoToTomoaki';
+    const adjustment = Math.abs(tomoakiAdj);
+    if (category === 'personalAdvance' || category === 'familyCard') {
+      details[direction][category].push({ expense: exp, adjustment });
+    }
+
     const groups = basisGroups[direction][category];
     const ratio = exp.split_ratio || '6:4';
     const key = JSON.stringify([exp.payer, ratio, Math.sign(exp.amount)]);
@@ -158,7 +167,7 @@ export function calculateNetSettlement(
     group.amount += exp.amount;
     group.tomoakiAmount += exp.tomoaki_amount;
     group.yasukoAmount += exp.yasuko_amount;
-    group.adjustment += Math.abs(tomoakiAdj);
+    group.adjustment += adjustment;
     groups.set(key, group);
   }
 
@@ -181,6 +190,7 @@ export function calculateNetSettlement(
       tomoakiToYasuko: collectBasis(basisGroups.tomoakiToYasuko),
       yasukoToTomoaki: collectBasis(basisGroups.yasukoToTomoaki),
     },
+    details,
     totalExpenses,
     tomoakiTotalShare,
     yasukoTotalShare,

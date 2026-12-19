@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { calculateItemAdjustment, calculateJointAccountDeposit, isJointAccountContribution } from '../lib/calculator';
-import { Expense, NetSettlement, SettlementBasis, SettlementMethod } from '../lib/types';
-import { ArrowRight, CheckCircle2, Plus, Receipt, Sparkles, Trash2, Edit3 } from 'lucide-react';
+import { Expense, NetSettlement, SettlementBasis, SettlementLine, SettlementMethod } from '../lib/types';
+import { ArrowRight, CheckCircle2, ChevronDown, Plus, Receipt, Sparkles, Trash2, Edit3 } from 'lucide-react';
 
 const recentExpenseCount = 10;
 const expenseBreakdown = [
-  { key: 'personalAdvance', label: '個人の立替', amountLabel: '支出額' },
+  { key: 'personalAdvance', label: '立替', amountLabel: '支出額' },
   { key: 'familyCard', label: '家族カードの負担調整', amountLabel: '支出額' },
   { key: 'incomeOffset', label: '返金や給付金の相殺', amountLabel: '返金・受取額' },
 ] as const;
@@ -16,18 +16,38 @@ function formatYen(amount: number) {
   return `¥${amount.toLocaleString('ja-JP')}`;
 }
 
-function SettlementBreakdownRow({ label, amountLabel, amount, basis }: {
+function SettlementBreakdownRow({ label, amountLabel, amount, basis, details }: {
   label: string;
   amountLabel: string;
   amount: number;
   basis: SettlementBasis[];
+  details?: SettlementLine[];
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+
   return (
     <div className="mt-2 space-y-1 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
-      <dl className="flex justify-between gap-3 font-semibold">
-        <dt>{label}</dt>
-        <dd className="tabular-nums">{formatYen(amount)}</dd>
-      </dl>
+      {details?.length ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={() => setExpanded((open) => !open)}
+          className="group flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left font-semibold hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-amber-200"
+        >
+          <span>{label}</span>
+          <span className="flex shrink-0 items-center gap-2 tabular-nums">
+            {formatYen(amount)}
+            <ChevronDown aria-hidden="true" className="h-4 w-4 group-aria-expanded:rotate-180" />
+          </span>
+        </button>
+      ) : (
+        <dl className="flex justify-between gap-3 font-semibold">
+          <dt>{label}</dt>
+          <dd className="tabular-nums">{formatYen(amount)}</dd>
+        </dl>
+      )}
       {basis.length > 0 && (
         <ul className="space-y-1 text-sky-100">
           {basis.map((group) => (
@@ -35,7 +55,6 @@ function SettlementBreakdownRow({ label, amountLabel, amount, basis }: {
               className="flex flex-wrap gap-x-2 tabular-nums">
               <span>{amountLabel} {formatYen(group.amount)}</span>
               <span>負担割合 {group.ratio}</span>
-              <span>（{group.payer}）</span>
               {group.ratio === '実額指定' && (
                 <span className="basis-full">智明 {formatYen(group.tomoakiAmount)} ／ 康子 {formatYen(group.yasukoAmount)}</span>
               )}
@@ -43,6 +62,24 @@ function SettlementBreakdownRow({ label, amountLabel, amount, basis }: {
           ))}
         </ul>
       )}
+      {details?.length ? (
+        <ul id={detailsId} hidden={!expanded} className="divide-y divide-white/15 border-t border-white/20">
+          {expanded && details.map(({ expense, adjustment }) => (
+            <li key={expense.id} className="py-2">
+              <div className="flex justify-between gap-2">
+                <span className="min-w-0 break-words font-semibold">{expense.title}</span>
+                <span className="shrink-0 tabular-nums">精算分 {formatYen(adjustment)}</span>
+              </div>
+              <div className="mt-1 flex flex-wrap gap-x-2 text-sky-100">
+                <span>{expense.date}</span>
+                <span>支払者 {expense.payer}</span>
+                <span>支出額 {formatYen(expense.amount)}</span>
+                <span>負担割合 {expense.split_ratio || '6:4'}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -168,17 +205,26 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     {expenseBreakdown.map(({ key: category, label, amountLabel }) => {
                       const groups = basis[category];
                       if (groups.length === 0) return null;
+                      const details = category === 'incomeOffset' ? undefined : settlement.details[key][category];
 
                       return (
                         <SettlementBreakdownRow key={category} label={label} amountLabel={amountLabel}
-                          amount={groups.reduce((sum, group) => sum + group.adjustment, 0)} basis={groups} />
+                          amount={groups.reduce((sum, group) => sum + group.adjustment, 0)}
+                          basis={groups} details={details} />
                       );
                     })}
                   </div>
                 );
               })}
               {settlement.tomoakiToYasuko + settlement.yasukoToTomoaki > 0 && (
-                <p className="py-2 text-xs text-sky-100">負担割合は智明・康子の順。内訳の小計は精算に反映される金額です。</p>
+                <details className="text-xs text-sky-100">
+                  <summary className="cursor-pointer rounded-sm py-2 font-medium focus-visible:outline-2 focus-visible:outline-amber-200">
+                    計算のヒント
+                  </summary>
+                  <p className="pb-2 leading-relaxed">
+                    負担割合は智明・康子の順です。内訳の小計は精算に反映される金額です。
+                  </p>
+                </details>
               )}
             </div>
           ) : (

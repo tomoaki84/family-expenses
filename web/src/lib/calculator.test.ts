@@ -162,8 +162,18 @@ describe('calculateNetSettlement', () => {
       { payer: '康子', title: '給付金', category: '収入/入金', amount: 100, split_ratio: '6:4', tomoaki_amount: 60, yasuko_amount: 40 },
     ];
 
-    const { amount, basis } = calculateNetSettlement(expenses as Expense[]);
+    const { amount, basis, details } = calculateNetSettlement(expenses as Expense[]);
     expect(amount).toBe(7940);
+    expect(details).toEqual({
+      yasukoToTomoaki: {
+        personalAdvance: [{ expense: expenses[3], adjustment: 700 }],
+        familyCard: [{ expense: expenses[6], adjustment: 200 }],
+      },
+      tomoakiToYasuko: {
+        personalAdvance: [{ expense: expenses[7], adjustment: 500 }],
+        familyCard: [],
+      },
+    });
     expect(basis).toEqual({
       yasukoToTomoaki: {
         jointAccount: [

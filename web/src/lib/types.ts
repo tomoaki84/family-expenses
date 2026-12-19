@@ -54,6 +54,11 @@ export interface SettlementBasis {
 
 export type SettlementCategory = 'jointAccount' | 'personalAdvance' | 'familyCard' | 'incomeOffset';
 
+export interface SettlementLine {
+  expense: Expense;
+  adjustment: number;
+}
+
 export interface NetSettlement {
   direction: '康子 ➔ 智明' | '智明 ➔ 康子' | '精算なし';
   amount: number;
@@ -65,6 +70,7 @@ export interface NetSettlement {
     yasukoToTomoaki: number;
   };
   basis: Record<'tomoakiToYasuko' | 'yasukoToTomoaki', Record<SettlementCategory, SettlementBasis[]>>;
+  details: Record<'tomoakiToYasuko' | 'yasukoToTomoaki', Record<'personalAdvance' | 'familyCard', SettlementLine[]>>;
   totalExpenses: number;
   tomoakiTotalShare: number;
   yasukoTotalShare: number;
