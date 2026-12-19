@@ -15,6 +15,8 @@ vi.mock('../../../lib/auth', async (importOriginal) => ({
 import { GET as list } from './route';
 import { DELETE, GET as detail, PATCH } from './[id]/route';
 import { POST as publish } from './[id]/publish/route';
+import { PUT as photo } from './[id]/photo/route';
+import { GET as webMode } from '../web-mode/route';
 
 const id = 'fca92426-83da-4c0d-a647-76f7b3809b63';
 const context = { params: Promise.resolve({ id }) };
@@ -30,10 +32,10 @@ const payload = {
   steps: [{ body: '鶏ひき肉をこねる。' }],
 };
 
-function request(method: string, body?: object) {
+function request(method: string, body?: object, headers: Record<string, string> = { Authorization: 'Bearer sample-token' }) {
   return new Request('https://example.com/api/recipes', {
     method,
-    headers: { Authorization: 'Bearer sample-token' },
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
 }
@@ -49,9 +51,11 @@ function mockDeletion() {
   return { eq, deleteRows, from, listFiles, remove, storageFrom };
 }
 
-describe('LIFF recipe API', () => {
+describe('browser recipe API', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv('LOCAL_WEB_MODE', undefined);
+    vi.stubEnv('VERCEL', undefined);
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sample-service-role-key');
     verifyLiffIdToken.mockResolvedValue('allowed-line-user');
@@ -71,6 +75,68 @@ describe('LIFF recipe API', () => {
     ]);
     expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401, 401]);
     expect(verifyLiffIdToken.mock.calls).toEqual(Array(5).fill(['sample-token']));
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [undefined, undefined],
+    ['false', undefined],
+    ['true', '1'],
+  ])('requires LIFF with LOCAL_WEB_MODE=%s and VERCEL=%s', async (mode, vercel) => {
+    vi.stubEnv('LOCAL_WEB_MODE', mode);
+    vi.stubEnv('VERCEL', vercel);
+    verifyLiffIdToken.mockResolvedValue(null);
+    const responses = await Promise.all([
+      list(request('GET', undefined, {})),
+      detail(request('GET', undefined, {}), context),
+      PATCH(request('PATCH', { ...payload, updated_at }, {}), context),
+      publish(request('POST', { updated_at }, {}), context),
+      DELETE(request('DELETE', undefined, {}), context),
+      photo(request('PUT', undefined, {}), context),
+    ]);
+    for (const response of responses) {
+      expect(response.status).toBe(401);
+      expect(response.headers.get('WWW-Authenticate')).toBe('Bearer');
+    }
+    expect(createClient).not.toHaveBeenCalled();
+    expect(await webMode().json()).toEqual({ localWebMode: false });
+  });
+
+  it('allows listing, reading, editing, publishing, and deleting without credentials in local mode', async () => {
+    vi.stubEnv('LOCAL_WEB_MODE', 'true');
+    const config = webMode();
+    expect(config.headers.get('Cache-Control')).toBe('no-store');
+    expect(await config.json()).toEqual({ localWebMode: true });
+
+    const recipe = { id, status: 'draft', photo_url: null, updated_at, ...payload };
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockReturnThis(),
+      returns: vi.fn().mockResolvedValue({ data: [recipe], error: null }),
+      overrideTypes: vi.fn().mockResolvedValue({ data: recipe, error: null }),
+    };
+    createClient.mockReturnValue({ from: () => query, rpc });
+    expect(await (await list(request('GET', undefined, {}))).json()).toEqual({ recipes: [recipe] });
+    expect(await (await detail(request('GET', undefined, {}), context)).json()).toEqual({ recipe });
+
+    rpc.mockResolvedValue({ data: { result: 'ok', updated_at: newVersion }, error: null });
+    const headers = { 'Sec-Fetch-Site': 'same-origin' };
+    expect((await PATCH(request('PATCH', { ...payload, updated_at }, headers), context)).status).toBe(200);
+    expect((await publish(request('POST', { updated_at }, headers), context)).status).toBe(200);
+    mockDeletion();
+    expect((await DELETE(request('DELETE', undefined, headers), context)).status).toBe(200);
+    expect(verifyLiffIdToken).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { 'Sec-Fetch-Site': 'cross-site' },
+    { Origin: 'https://other.example.com' },
+  ] as Record<string, string>[])('rejects cross-origin local writes with %j', async (headers) => {
+    vi.stubEnv('LOCAL_WEB_MODE', 'true');
+    expect((await publish(request('POST', { updated_at }, headers), context)).status).toBe(403);
     expect(createClient).not.toHaveBeenCalled();
   });
 

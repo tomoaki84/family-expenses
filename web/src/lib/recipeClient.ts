@@ -65,7 +65,23 @@ async function initializeLiff(): Promise<LiffSdk> {
   }
 }
 
-export async function recipeRequest<T>(path = '', method = 'GET', body?: object, headers?: Record<string, string>): Promise<T> {
+let webMode: Promise<boolean> | undefined;
+
+function getLocalWebMode() {
+  webMode ??= fetch('/api/web-mode', { cache: 'no-store' })
+    .then(async (response) => {
+      if (!response.ok) throw new Error('Web mode unavailable');
+      const config = await response.json();
+      return config.localWebMode === true;
+    })
+    .catch(() => {
+      webMode = undefined;
+      return false;
+    });
+  return webMode;
+}
+
+async function getRecipeToken() {
   initialization ??= initializeLiff().catch((error: unknown) => {
     initialization = undefined;
     throw error;
@@ -75,12 +91,17 @@ export async function recipeRequest<T>(path = '', method = 'GET', body?: object,
   const token = liff.getIDToken();
   if (!token) throw new Error('LINEアプリのLIFFリンクからレシピを開いてください。');
 
+  return token;
+}
+
+export async function recipeRequest<T>(path = '', method = 'GET', body?: object, headers?: Record<string, string>): Promise<T> {
+  const token = await getLocalWebMode() ? null : await getRecipeToken();
   const isPhoto = body instanceof File;
   const response = await fetch(`/api/recipes${path}`, {
     method,
     cache: 'no-store',
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(body ? { 'Content-Type': isPhoto ? body.type : 'application/json' } : {}),
       ...headers,
     },

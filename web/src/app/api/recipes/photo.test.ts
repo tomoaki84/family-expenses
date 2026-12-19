@@ -29,9 +29,10 @@ const rpc = vi.fn();
 const maybeSingle = vi.fn();
 let photo: ArrayBuffer;
 
-function request(token: string, body: BodyInit = photo, overrides: Record<string, string> = {}) {
+function request(token: string | null, body: BodyInit = photo, overrides: Record<string, string> = {}) {
   const headers = {
-    Authorization: `Bearer ${token}`, 'Content-Type': 'image/jpeg',
+    ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+    'Content-Type': 'image/jpeg',
     'X-Recipe-Updated-At': version, ...overrides,
   };
   return new Request('https://example.com/photo', { method: 'PUT', headers, body,
@@ -48,6 +49,8 @@ describe('recipe photo API', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv('LOCAL_WEB_MODE', undefined);
+    vi.stubEnv('VERCEL', undefined);
     vi.stubEnv('RECIPE_AGENT_TOKEN', agentToken);
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-key');
@@ -76,6 +79,15 @@ describe('recipe photo API', () => {
     expect((await putAgent(request(lineToken), context)).status).toBe(401);
     expect((await putLiff(request(agentToken), context)).status).toBe(401);
     expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it('allows local photo replacement and still requires an agent token on the agent route', async () => {
+    vi.stubEnv('LOCAL_WEB_MODE', 'true');
+    expect((await putAgent(request(null), context)).status).toBe(401);
+    expect(createClient).not.toHaveBeenCalled();
+    expect((await putLiff(request(null), context)).status).toBe(200);
+    expect(verifyLiffIdToken).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith('change_recipe_photo', expect.objectContaining({ draft_only: false }));
   });
 
   it('lets the agent attach a compressed, rotated WebP with stripped EXIF to a draft', async () => {

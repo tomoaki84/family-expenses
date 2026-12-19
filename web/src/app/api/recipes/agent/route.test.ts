@@ -50,6 +50,8 @@ function mockQuery(recipe: RecipeDetail | null = draft, pages: RecipeSummary[][]
 describe('recipe agent API', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv('LOCAL_WEB_MODE', undefined);
+    vi.stubEnv('VERCEL', undefined);
     vi.stubEnv('RECIPE_AGENT_TOKEN', token);
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sample-service-role-key');
@@ -65,7 +67,8 @@ describe('recipe agent API', () => {
     expect(agentDetailRoute).not.toHaveProperty('DELETE');
   });
 
-  it.each([null, 'Bearer line-id-token', `Basic ${token}`])('rejects invalid authorization %s', async (header) => {
+  it.each([null, 'Bearer line-id-token', `Basic ${token}`])('rejects invalid authorization %s in local mode', async (header) => {
+    vi.stubEnv('LOCAL_WEB_MODE', 'true');
     const responses = await Promise.all([
       list(request('', 'GET', undefined, header)),
       detail(request(`/${id}`, 'GET', undefined, header), context),

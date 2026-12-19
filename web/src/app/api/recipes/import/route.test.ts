@@ -32,6 +32,8 @@ function request(body: string, authorization: string | null = `Bearer ${TOKEN}`)
 describe('POST /api/recipes/import', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv('LOCAL_WEB_MODE', undefined);
+    vi.stubEnv('VERCEL', undefined);
     vi.stubEnv('RECIPE_AGENT_TOKEN', TOKEN);
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', URL);
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', SERVICE_ROLE_KEY);
@@ -41,7 +43,8 @@ describe('POST /api/recipes/import', () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each([null, 'Bearer wrong', `Basic ${TOKEN}`])('returns 401 for authorization %s', async (header) => {
+  it.each([null, 'Bearer wrong', `Basic ${TOKEN}`])('returns 401 for authorization %s in local mode', async (header) => {
+    vi.stubEnv('LOCAL_WEB_MODE', 'true');
     const response = await POST(request('{', header));
     expect(response.status).toBe(401);
     expect(createClient).not.toHaveBeenCalled();

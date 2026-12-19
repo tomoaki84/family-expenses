@@ -1,0 +1,15 @@
+services:
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+        NEXT_PUBLIC_LIFF_ID: ${NEXT_PUBLIC_LIFF_ID:-}
+    env_file:
+      - .env
+    restart: unless-stopped
+    environment:
+      LOCAL_WEB_MODE: "true"
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3001}:3000"

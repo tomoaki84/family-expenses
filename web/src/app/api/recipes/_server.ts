@@ -1,16 +1,37 @@
 import 'server-only';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { readBearerToken, verifyLiffIdToken, verifyRecipeAgentToken } from '../../../lib/auth';
+import { isLocalWebMode } from '../../../lib/localWebMode';
 import { MAX_RECIPE_ITEMS, type RecipeContent, type RecipeDetail, type RecipeIngredient, type RecipeSummary } from '../../../lib/recipeTypes';
 
 export function reply(body: object, status = 200, headers?: Record<string, string>) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
+function allowsLocalRecipeMutation(request: Request) {
+  const site = request.headers.get('sec-fetch-site');
+  if (site) return site === 'same-origin' || site === 'none';
+
+  const origin = request.headers.get('origin');
+  if (!origin) return true;
+
+  const url = new URL(request.url);
+  const protocol = request.headers.get('x-forwarded-proto') ?? url.protocol.slice(0, -1);
+  const host = request.headers.get('host') ?? url.host;
+  return origin === `${protocol}://${host}`;
+}
+
 export async function withRecipeDb(
   request: Request,
   handler: (db: SupabaseClient) => Promise<Response>,
 ) {
+  if (isLocalWebMode()) {
+    if (request.method !== 'GET' && !allowsLocalRecipeMutation(request)) {
+      return reply({ error: '同じサイトからレシピを操作してください。' }, 403);
+    }
+    return runWithRecipeDb(handler);
+  }
+
   if (!(await verifyLiffIdToken(readBearerToken(request)))) {
     return reply({ error: 'LINEの認証情報を確認できません。LIFFを開き直してください。' }, 401, {
       'WWW-Authenticate': 'Bearer',
@@ -169,7 +190,7 @@ const invalidMutation = () => reply({ error: 'リクエストの形式または�
 const invalidContent = () => reply({ error: '材料名・分量・手順の入力と件数を確認してください。' }, 400);
 export const draftConflict = () => reply({ error: 'レシピは更新されています。一覧から開き直してください。' }, 409);
 
-export async function changeLiffRecipe(request: Request, id: string, publish: boolean) {
+export async function changeRecipe(request: Request, id: string, publish: boolean) {
   return withRecipeDb(request, async (db) => {
     if (!validId(id)) return recipeNotFound();
     const input = await readMutation(request);

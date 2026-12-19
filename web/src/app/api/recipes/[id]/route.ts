@@ -1,5 +1,5 @@
 import { RECIPE_PHOTO_BUCKET } from '../../../../lib/recipePhoto';
-import { changeLiffRecipe, getRecipe, recipeNotFound, reply, validId, withRecipeDb } from '../_server';
+import { changeRecipe, getRecipe, recipeNotFound, reply, validId, withRecipeDb } from '../_server';
 
 export const runtime = 'nodejs';
 
@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: Context) {
 }
 
 export async function PATCH(request: Request, { params }: Context) {
-  return changeLiffRecipe(request, (await params).id, false);
+  return changeRecipe(request, (await params).id, false);
 }
 
 export async function DELETE(request: Request, { params }: Context) {

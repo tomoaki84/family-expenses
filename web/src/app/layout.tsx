@@ -3,6 +3,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "支出調整",
+  appleWebApp: { capable: true, title: "レシピ" },
+  icons: { apple: "/recipe-apple-touch-icon.png" },
   description: "LINE Bot & LIFF による支出調整システム",
 };
 
