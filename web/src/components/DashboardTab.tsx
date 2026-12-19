@@ -2,13 +2,49 @@
 
 import React, { useState } from 'react';
 import { calculateItemAdjustment, calculateJointAccountDeposit, isJointAccountContribution } from '../lib/calculator';
-import { Expense, NetSettlement, SettlementMethod } from '../lib/types';
+import { Expense, NetSettlement, SettlementBasis, SettlementMethod } from '../lib/types';
 import { ArrowRight, CheckCircle2, Plus, Receipt, Sparkles, Trash2, Edit3 } from 'lucide-react';
 
 const recentExpenseCount = 10;
+const expenseBreakdown = [
+  { key: 'personalAdvance', label: '個人の立替', amountLabel: '支出額' },
+  { key: 'familyCard', label: '家族カードの負担調整', amountLabel: '支出額' },
+  { key: 'incomeOffset', label: '返金や給付金の相殺', amountLabel: '返金・受取額' },
+] as const;
 
 function formatYen(amount: number) {
   return `¥${amount.toLocaleString('ja-JP')}`;
+}
+
+function SettlementBreakdownRow({ label, amountLabel, amount, basis }: {
+  label: string;
+  amountLabel: string;
+  amount: number;
+  basis: SettlementBasis[];
+}) {
+  return (
+    <div className="mt-2 space-y-1 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
+      {basis.length > 0 && (
+        <ul className="space-y-1 text-sky-100">
+          {basis.map((group) => (
+            <li key={JSON.stringify([group.payer, group.ratio, Math.sign(group.amount)])}
+              className="flex flex-wrap gap-x-2 tabular-nums">
+              <span>{amountLabel} {formatYen(group.amount)}</span>
+              <span>負担割合 {group.ratio}</span>
+              <span>（{group.payer}）</span>
+              {group.ratio === '実額指定' && (
+                <span className="basis-full">智明 {formatYen(group.tomoakiAmount)} ／ 康子 {formatYen(group.yasukoAmount)}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl className="flex justify-between gap-3 font-semibold">
+        <dt>{label}</dt>
+        <dd className="tabular-nums">{formatYen(amount)}</dd>
+      </dl>
+    </div>
+  );
 }
 
 interface DashboardTabProps {
@@ -36,11 +72,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const deposit = settlementMethod === 'joint-account' ? calculateJointAccountDeposit(settlement) : null;
   const paymentDirection = deposit ? `${deposit.payer} → 共同口座` : settlement.direction;
   const paymentAmount = deposit?.amount ?? settlement.amount;
-  const directionTotals = [
-    { label: '康子 → 智明の合計', total: settlement.yasukoToTomoaki, jointAccount: settlement.jointAccount.yasukoToTomoaki },
-    { label: '智明 → 康子の合計', total: settlement.tomoakiToYasuko, jointAccount: settlement.jointAccount.tomoakiToYasuko },
-  ];
-  const showContributionBreakdown = directionTotals.some(({ jointAccount }) => jointAccount > 0);
+  const directions = [
+    { key: 'yasukoToTomoaki', label: '康子 → 智明の合計' },
+    { key: 'tomoakiToYasuko', label: '智明 → 康子の合計' },
+  ] as const;
+  const showContributionBreakdown = directions.some(({ key }) => settlement.jointAccount[key] > 0);
 
   // 今月の支出集計
   const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
@@ -115,28 +151,34 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
           {settlement.unsettledCount > 0 ? (
             <div className="mt-3 divide-y divide-white/20 rounded-xl bg-slate-950/20 px-3 text-sm">
-              {directionTotals.map(({ label, total, jointAccount }) => (
-                <dl key={label} className="space-y-1 py-2">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-sky-100">{label}</dt>
-                    <dd className="font-semibold tabular-nums">{formatYen(total)}</dd>
+              {directions.map(({ key, label }) => {
+                const total = settlement[key];
+                const jointAccount = settlement.jointAccount[key];
+                const basis = settlement.basis[key];
+                return (
+                  <div key={key} className="py-2">
+                    <dl className="flex justify-between gap-3">
+                      <dt className="text-sky-100">{label}</dt>
+                      <dd className="font-semibold tabular-nums">{formatYen(total)}</dd>
+                    </dl>
+                    {showContributionBreakdown && (
+                      <SettlementBreakdownRow label="うち共同口座への入金分" amountLabel="入金額"
+                        amount={jointAccount} basis={basis.jointAccount} />
+                    )}
+                    {expenseBreakdown.map(({ key: category, label, amountLabel }) => {
+                      const groups = basis[category];
+                      if (groups.length === 0) return null;
+
+                      return (
+                        <SettlementBreakdownRow key={category} label={label} amountLabel={amountLabel}
+                          amount={groups.reduce((sum, group) => sum + group.adjustment, 0)} basis={groups} />
+                      );
+                    })}
                   </div>
-                  {showContributionBreakdown && (
-                    <>
-                      <div className="flex justify-between gap-3 pl-2 text-xs text-sky-100">
-                        <dt>うち共同口座への入金分</dt>
-                        <dd className="tabular-nums">{formatYen(jointAccount)}</dd>
-                      </div>
-                      <div className="flex justify-between gap-3 pl-2 text-xs text-sky-100">
-                        <dt>それ以外</dt>
-                        <dd className="tabular-nums">{formatYen(total - jointAccount)}</dd>
-                      </div>
-                    </>
-                  )}
-                </dl>
-              ))}
-              {showContributionBreakdown && (
-                <p className="py-2 text-xs text-sky-100">内訳は各明細が精算額に反映される金額で集計</p>
+                );
+              })}
+              {settlement.tomoakiToYasuko + settlement.yasukoToTomoaki > 0 && (
+                <p className="py-2 text-xs text-sky-100">負担割合は智明・康子の順。内訳の小計は精算に反映される金額です。</p>
               )}
             </div>
           ) : (

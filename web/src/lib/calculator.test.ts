@@ -148,6 +148,50 @@ describe('calculateNetSettlement', () => {
       jointAccount: { tomoakiToYasuko: 4800, yasukoToTomoaki: 4000 },
     });
   });
+
+  it('精算方向・内訳・負担割合ごとに元の明細額と精算調整額を集計すること', () => {
+    const expenses: Partial<Expense>[] = [
+      { payer: '智明', title: '送金', amount: 10000, split_ratio: '6:4', tomoaki_amount: 6000, yasuko_amount: 4000 },
+      { payer: '智明', title: '送金', amount: 5000, split_ratio: '6:4', tomoaki_amount: 3000, yasuko_amount: 2000 },
+      { payer: '智明', title: '送金', amount: 2000, split_ratio: '5:5', tomoaki_amount: 1000, yasuko_amount: 1000 },
+      { payer: '智明', title: '買い物', amount: 3000, split_ratio: '実額指定', tomoaki_amount: 2300, yasuko_amount: 700 },
+      { payer: '康子', title: '給付金', amount: -1000, split_ratio: '6:4', tomoaki_amount: -600, yasuko_amount: -400 },
+      { payer: '家族カード', title: '買い物', amount: 1000, split_ratio: '6:4', tomoaki_amount: 600, yasuko_amount: 400 },
+      { payer: '家族カード', title: '買い物', amount: 2000, split_ratio: '5:5', tomoaki_amount: 1000, yasuko_amount: 1000 },
+      { payer: '康子', title: '買い物', amount: 1000, split_ratio: '5:5', tomoaki_amount: 500, yasuko_amount: 500 },
+      { payer: '康子', title: '給付金', category: '収入/入金', amount: 100, split_ratio: '6:4', tomoaki_amount: 60, yasuko_amount: 40 },
+    ];
+
+    const { amount, basis } = calculateNetSettlement(expenses as Expense[]);
+    expect(amount).toBe(7940);
+    expect(basis).toEqual({
+      yasukoToTomoaki: {
+        jointAccount: [
+          { payer: '智明', ratio: '6:4', amount: 15000, tomoakiAmount: 9000, yasukoAmount: 6000, adjustment: 6000 },
+          { payer: '智明', ratio: '5:5', amount: 2000, tomoakiAmount: 1000, yasukoAmount: 1000, adjustment: 1000 },
+        ],
+        personalAdvance: [
+          { payer: '智明', ratio: '実額指定', amount: 3000, tomoakiAmount: 2300, yasukoAmount: 700, adjustment: 700 },
+        ],
+        familyCard: [
+          { payer: '家族カード', ratio: '5:5', amount: 2000, tomoakiAmount: 1000, yasukoAmount: 1000, adjustment: 200 },
+        ],
+        incomeOffset: [
+          { payer: '康子', ratio: '6:4', amount: -1000, tomoakiAmount: -600, yasukoAmount: -400, adjustment: 600 },
+        ],
+      },
+      tomoakiToYasuko: {
+        jointAccount: [],
+        personalAdvance: [
+          { payer: '康子', ratio: '5:5', amount: 1000, tomoakiAmount: 500, yasukoAmount: 500, adjustment: 500 },
+        ],
+        familyCard: [],
+        incomeOffset: [
+          { payer: '康子', ratio: '6:4', amount: 100, tomoakiAmount: 60, yasukoAmount: 40, adjustment: 60 },
+        ],
+      },
+    });
+  });
 });
 
 describe('calculateJointAccountDeposit', () => {

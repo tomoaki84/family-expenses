@@ -43,6 +43,17 @@ export interface SettlementHistoryItem {
   memo?: string | null;
 }
 
+export interface SettlementBasis {
+  payer: Payer;
+  ratio: SplitRatio;
+  amount: number;
+  tomoakiAmount: number;
+  yasukoAmount: number;
+  adjustment: number;
+}
+
+export type SettlementCategory = 'jointAccount' | 'personalAdvance' | 'familyCard' | 'incomeOffset';
+
 export interface NetSettlement {
   direction: '康子 ➔ 智明' | '智明 ➔ 康子' | '精算なし';
   amount: number;
@@ -53,6 +64,7 @@ export interface NetSettlement {
     tomoakiToYasuko: number;
     yasukoToTomoaki: number;
   };
+  basis: Record<'tomoakiToYasuko' | 'yasukoToTomoaki', Record<SettlementCategory, SettlementBasis[]>>;
   totalExpenses: number;
   tomoakiTotalShare: number;
   yasukoTotalShare: number;

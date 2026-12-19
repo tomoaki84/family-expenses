@@ -1,4 +1,4 @@
-import { Expense, NetSettlement } from './types';
+import { Expense, NetSettlement, SettlementBasis, SettlementCategory } from './types';
 
 export interface SplitResult {
   tomoakiAmount: number;
@@ -88,6 +88,30 @@ export function isJointAccountContribution(exp: Pick<Expense, 'entry_type' | 'ti
   return transfer.test(exp.title) || transfer.test(exp.memo ?? '');
 }
 
+function getSettlementCategory(exp: Expense): SettlementCategory {
+  if (isJointAccountContribution(exp)) return 'jointAccount';
+  if (exp.amount < 0 || exp.entry_type === 'income_offset' || exp.category === '収入/入金') return 'incomeOffset';
+  return exp.payer === '家族カード' ? 'familyCard' : 'personalAdvance';
+}
+
+function createBasisGroups() {
+  return {
+    jointAccount: new Map<string, SettlementBasis>(),
+    personalAdvance: new Map<string, SettlementBasis>(),
+    familyCard: new Map<string, SettlementBasis>(),
+    incomeOffset: new Map<string, SettlementBasis>(),
+  };
+}
+
+function collectBasis(groups: ReturnType<typeof createBasisGroups>) {
+  return {
+    jointAccount: [...groups.jointAccount.values()],
+    personalAdvance: [...groups.personalAdvance.values()],
+    familyCard: [...groups.familyCard.values()],
+    incomeOffset: [...groups.incomeOffset.values()],
+  };
+}
+
 /**
  * 未精算の支出リストからネット要精算額を算出（ExcelのJ列・K列方式に準拠）
  */
@@ -98,6 +122,10 @@ export function calculateNetSettlement(
   let tomoakiToYasuko = 0;
   let yasukoToTomoaki = 0;
   const jointAccount = { tomoakiToYasuko: 0, yasukoToTomoaki: 0 };
+  const basisGroups = {
+    tomoakiToYasuko: createBasisGroups(),
+    yasukoToTomoaki: createBasisGroups(),
+  };
   let totalExpenses = 0;
   let tomoakiTotalShare = 0;
   let yasukoTotalShare = 0;
@@ -112,10 +140,26 @@ export function calculateNetSettlement(
     const toTomoaki = Math.max(-tomoakiAdj, 0);
     tomoakiToYasuko += toYasuko;
     yasukoToTomoaki += toTomoaki;
-    if (isJointAccountContribution(exp)) {
+    if (tomoakiAdj === 0) continue;
+
+    const category = getSettlementCategory(exp);
+    if (category === 'jointAccount') {
       jointAccount.tomoakiToYasuko += toYasuko;
       jointAccount.yasukoToTomoaki += toTomoaki;
     }
+
+    const direction = tomoakiAdj > 0 ? 'tomoakiToYasuko' : 'yasukoToTomoaki';
+    const groups = basisGroups[direction][category];
+    const ratio = exp.split_ratio || '6:4';
+    const key = JSON.stringify([exp.payer, ratio, Math.sign(exp.amount)]);
+    const group = groups.get(key) ?? {
+      payer: exp.payer, ratio, amount: 0, tomoakiAmount: 0, yasukoAmount: 0, adjustment: 0,
+    };
+    group.amount += exp.amount;
+    group.tomoakiAmount += exp.tomoaki_amount;
+    group.yasukoAmount += exp.yasuko_amount;
+    group.adjustment += Math.abs(tomoakiAdj);
+    groups.set(key, group);
   }
 
   const difference = tomoakiToYasuko - yasukoToTomoaki;
@@ -133,6 +177,10 @@ export function calculateNetSettlement(
     tomoakiToYasuko,
     yasukoToTomoaki,
     jointAccount,
+    basis: {
+      tomoakiToYasuko: collectBasis(basisGroups.tomoakiToYasuko),
+      yasukoToTomoaki: collectBasis(basisGroups.yasukoToTomoaki),
+    },
     totalExpenses,
     tomoakiTotalShare,
     yasukoTotalShare,
