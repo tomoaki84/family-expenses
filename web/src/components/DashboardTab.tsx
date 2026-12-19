@@ -24,6 +24,10 @@ function SettlementBreakdownRow({ label, amountLabel, amount, basis }: {
 }) {
   return (
     <div className="mt-2 space-y-1 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
+      <dl className="flex justify-between gap-3 font-semibold">
+        <dt>{label}</dt>
+        <dd className="tabular-nums">{formatYen(amount)}</dd>
+      </dl>
       {basis.length > 0 && (
         <ul className="space-y-1 text-sky-100">
           {basis.map((group) => (
@@ -39,10 +43,6 @@ function SettlementBreakdownRow({ label, amountLabel, amount, basis }: {
           ))}
         </ul>
       )}
-      <dl className="flex justify-between gap-3 font-semibold">
-        <dt>{label}</dt>
-        <dd className="tabular-nums">{formatYen(amount)}</dd>
-      </dl>
     </div>
   );
 }
