@@ -7,8 +7,8 @@ import { MAX_RECIPE_ITEMS, type RecipeContent, type RecipeDetail, type RecipeSum
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs';
 const field = 'block w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base';
-const button = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50';
-const primary = 'rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50';
+const button = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold md:min-h-11 disabled:opacity-50';
+const primary = 'rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white md:min-h-11 disabled:opacity-50';
 const numberFormat = new Intl.NumberFormat('ja-JP', { maximumSignificantDigits: 12 });
 const searchable = (text: string) => text.normalize('NFKC').toLowerCase();
 
@@ -136,67 +136,73 @@ function RecipeView({ recipe }: { recipe: RecipeDetail }) {
   const hasAmounts = recipe.ingredients.some((item) => item.amount !== null);
 
   return (
-    <article className={`${card} space-y-4 break-words`}>
+    <article className={`${card} space-y-4 break-words md:p-6`}>
       <div>
         <p className="text-xs font-semibold text-slate-600">{recipe.status === 'draft' ? '下書き' : '公開済み'}</p>
         <h2 className="text-xl font-bold">{recipe.title || '無題のレシピ'}</h2>
       </div>
 
-      {recipe.photo_url && (
-        <img src={recipe.photo_url} alt={`${recipe.title || 'レシピ'}の写真`}
-          className="max-h-96 w-full rounded-xl object-contain" decoding="async" />
-      )}
-
-      <dl className="space-y-2 text-sm">
-        {textFields.slice(1).map(({ key, label }) => recipe[key] && (
-          <div key={key}>
-            <dt className="font-semibold text-slate-600">{label}</dt>
-            <dd className="whitespace-pre-wrap">{recipe[key]}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold">材料</h3>
-          {hasAmounts && (
-            <label className="flex items-center gap-2 text-sm">
-              分量
-              <select className={button} value={scale} onChange={(e) => setScale(Number(e.target.value))}>
-                <option value={1}>原文</option>
-                <option value={0.5}>0.5倍</option>
-                <option value={1.5}>1.5倍</option>
-                <option value={2}>2倍</option>
-                <option value={3}>3倍</option>
-              </select>
-            </label>
+      <div className={`space-y-4 ${recipe.photo_url ? 'lg:grid lg:grid-cols-5 lg:items-start lg:gap-8 lg:space-y-0' : ''}`}>
+        <div className="min-w-0 space-y-4 lg:col-span-2">
+          {recipe.photo_url && (
+            <img src={recipe.photo_url} alt={`${recipe.title || 'レシピ'}の写真`}
+              className="max-h-96 w-full rounded-xl object-contain" decoding="async" />
           )}
-        </div>
-        <ul className="divide-y divide-slate-100 text-sm">
-          {recipe.ingredients.map((item, index) => {
-            const scaled = (item.amount ?? 0) * scale;
-            const amount = scale !== 1 && item.amount !== null && Number.isFinite(scaled)
-              ? `${numberFormat.format(scaled)}${item.unit ?? ''}` : item.quantity_text;
-            return (
-              <li key={index} className="flex justify-between gap-4 py-2">
-                <span className="min-w-0">{item.name}</span>
-                <span className="min-w-0 text-right">{amount}</span>
-              </li>
-            );
-          })}
-        </ul>
-        {recipe.ingredients.length === 0 && <p className="text-sm text-slate-500">材料は未入力です。</p>}
-      </section>
 
-      <section className="space-y-2">
-        <h3 className="font-bold">手順</h3>
-        <ol className="list-decimal space-y-2 pl-5 text-sm">
-          {recipe.steps.map((step, index) => (
-            <li key={index} className="whitespace-pre-wrap">{step.body}</li>
-          ))}
-        </ol>
-        {recipe.steps.length === 0 && <p className="text-sm text-slate-500">手順は未入力です。</p>}
-      </section>
+          <dl className="space-y-2 text-sm md:text-base">
+            {textFields.slice(1).map(({ key, label }) => recipe[key] && (
+              <div key={key}>
+                <dt className="font-semibold text-slate-600">{label}</dt>
+                <dd className="whitespace-pre-wrap">{recipe[key]}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="min-w-0 space-y-4 lg:col-span-3">
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold">材料</h3>
+              {hasAmounts && (
+                <label className="flex items-center gap-2 text-sm">
+                  分量
+                  <select className={button} value={scale} onChange={(e) => setScale(Number(e.target.value))}>
+                    <option value={1}>原文</option>
+                    <option value={0.5}>0.5倍</option>
+                    <option value={1.5}>1.5倍</option>
+                    <option value={2}>2倍</option>
+                    <option value={3}>3倍</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            <ul className="divide-y divide-slate-100 text-sm md:text-base">
+              {recipe.ingredients.map((item, index) => {
+                const scaled = (item.amount ?? 0) * scale;
+                const amount = scale !== 1 && item.amount !== null && Number.isFinite(scaled)
+                  ? `${numberFormat.format(scaled)}${item.unit ?? ''}` : item.quantity_text;
+                return (
+                  <li key={index} className="flex justify-between gap-4 py-2">
+                    <span className="min-w-0">{item.name}</span>
+                    <span className="min-w-0 text-right">{amount}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            {recipe.ingredients.length === 0 && <p className="text-sm text-slate-500">材料は未入力です。</p>}
+          </section>
+
+          <section className="space-y-2">
+            <h3 className="font-bold">手順</h3>
+            <ol className="list-decimal space-y-2 pl-5 text-sm md:text-base md:leading-relaxed">
+              {recipe.steps.map((step, index) => (
+                <li key={index} className="whitespace-pre-wrap">{step.body}</li>
+              ))}
+            </ol>
+            {recipe.steps.length === 0 && <p className="text-sm text-slate-500">手順は未入力です。</p>}
+          </section>
+        </div>
+      </div>
     </article>
   );
 }
@@ -298,7 +304,9 @@ export function RecipeTab({ registration }: { registration: boolean }) {
   );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 pb-20 text-slate-900 md:pb-8" aria-busy={busy}>
+    <div className={`mx-auto max-w-3xl space-y-4 pb-20 text-slate-900 md:pb-8 ${
+      !selected || (!editing && selected.photo_url) ? 'lg:max-w-none' : ''
+    }`} aria-busy={busy}>
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
       {selected ? (
@@ -350,7 +358,7 @@ export function RecipeTab({ registration }: { registration: boolean }) {
             <input type="search" className={field} aria-label="タイトル・材料名で検索"
               placeholder="タイトル・材料名で検索" value={search} onChange={(e) => setSearch(e.target.value)} />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-sm md:min-h-11">
                 <input type="checkbox" checked={draftsOnly} onChange={(e) => setDraftsOnly(e.target.checked)} />
                 下書きのみ
               </label>
@@ -359,11 +367,11 @@ export function RecipeTab({ registration }: { registration: boolean }) {
           </div>
           {busy && <p role="status" className="text-sm text-slate-500">読み込み中…</p>}
           {!busy && !error && matches.length === 0 && <p className="text-sm text-slate-500">該当するレシピがありません。</p>}
-          <ul className="space-y-2">
+          <ul className="space-y-2 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 lg:grid-cols-3">
             {matches.map((recipe) => (
               <li key={recipe.id}>
                 <button type="button" disabled={busy} onClick={() => openRecipe(recipe.id)}
-                  className={`${card} flex w-full items-center justify-between gap-3 text-left hover:border-sky-500`}>
+                  className={`${card} flex w-full items-center justify-between gap-3 text-left hover:border-sky-500 md:h-full md:min-h-24`}>
                   {recipe.photo_url && (
                     <img src={recipe.photo_url} alt="" width={56} height={56} loading="lazy" decoding="async"
                       className="h-14 w-14 shrink-0 rounded-lg object-cover" />

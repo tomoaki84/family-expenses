@@ -311,8 +311,8 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
         </div>
 
         {showQuickAdd && (
-          <form onSubmit={handleQuickAddSubmit} className="p-4 space-y-3">
-            <div className="grid grid-cols-2 md:grid-cols-12 gap-2.5 items-end">
+          <form onSubmit={handleQuickAddSubmit} className="p-4 space-y-3 md:[&_:is(input,select,button)]:min-h-11">
+            <div className="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-13 gap-2.5 items-end">
               {/* 日付 */}
               <div className="col-span-1 md:col-span-2">
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">日付</label>
@@ -320,13 +320,13 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
                   type="date"
                   value={qDate}
                   onChange={(e) => setQDate(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                  className="w-full md:min-w-0 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-hidden focus:ring-2 focus:ring-sky-500"
                   required
                 />
               </div>
 
               {/* 店名・内容 */}
-              <div className="col-span-1 md:col-span-3">
+              <div className="col-span-1 md:col-span-2 lg:col-span-3">
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   支出内容・店名 <span className="text-rose-500">*</span>
                 </label>
@@ -336,7 +336,7 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
                   placeholder="例: スギ薬局、スーパー"
                   value={qTitle}
                   onChange={(e) => setQTitle(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                  className="w-full md:min-w-0 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-hidden focus:ring-2 focus:ring-sky-500"
                   required
                 />
               </div>
@@ -351,7 +351,7 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
                   placeholder="3960"
                   value={qAmount}
                   onChange={(e) => setQAmount(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                  className="w-full md:min-w-0 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-sky-500"
                   required
                 />
               </div>
@@ -362,7 +362,7 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
                 <select
                   value={qPayer}
                   onChange={(e) => setQPayer(e.target.value as Payer)}
-                  className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                  className="w-full md:min-w-0 px-2 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500"
                 >
                   <option value="家族カード">家族カード</option>
                   <option value="智明">智明</option>
@@ -376,7 +376,7 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
                 <select
                   value={qRatio}
                   onChange={(e) => setQRatio(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                  className="w-full md:min-w-0 px-2 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500"
                 >
                   {RATIOS.map((r) => (
                     <option key={r.value} value={r.value}>
@@ -387,12 +387,12 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
               </div>
 
               {/* カテゴリ */}
-              <div className="col-span-2 md:col-span-1">
+              <div className="col-span-2">
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">分類</label>
                 <select
                   value={qCategory}
                   onChange={(e) => setQCategory(e.target.value)}
-                  className="w-full px-1.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                  className="w-full md:min-w-0 px-1.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -435,11 +435,11 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
       </div>
 
       {/* 2. 検索・絞り込みコントロール */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-3">
-        <div className="flex flex-col md:flex-row gap-3">
+      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-3 md:[&_:is(input,select,button)]:min-h-11">
+        <div className="flex flex-col lg:flex-row gap-3">
           {/* 検索バー */}
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 md:top-1/2 md:-translate-y-1/2" />
             <input
               type="text"
               placeholder="店名、品目、カテゴリ、メモで検索..."
@@ -578,15 +578,15 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
             該当する支出データがありません
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto" role="region" aria-label="支出一覧" tabIndex={0}>
+            <table className="w-full text-left border-collapse [&_:is(th,td)]:px-2 lg:[&_:is(th,td)]:px-3">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   <th className="py-3 pl-4 pr-2 w-9">
                     <button
                       type="button"
                       onClick={toggleSelectAllFiltered}
-                      className="text-slate-400 hover:text-slate-700 flex items-center cursor-pointer"
+                      className="text-slate-400 hover:text-slate-700 grid min-h-9 min-w-8 place-items-center cursor-pointer"
                       title="すべて選択/解除"
                     >
                       {isAllFilteredSelected ? (
@@ -647,7 +647,7 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
                       >
                         <button
                           type="button"
-                          className="text-slate-400 hover:text-slate-700 flex items-center cursor-pointer"
+                          className="text-slate-400 hover:text-slate-700 grid min-h-9 min-w-8 place-items-center cursor-pointer"
                         >
                           {isSelected ? (
                             <CheckSquare className="w-4 h-4 text-sky-600" />
@@ -664,9 +664,9 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
 
                       {/* 支出内容・メモ */}
                       <td className="py-3 px-3">
-                        <div className="font-bold text-slate-900 text-sm">{exp.title}</div>
+                        <div className="min-w-28 wrap-anywhere font-bold text-slate-900 text-sm">{exp.title}</div>
                         {exp.memo && (
-                          <div className="text-[11px] text-slate-400 mt-0.5">💬 {exp.memo}</div>
+                          <div className="text-[11px] text-slate-400 mt-0.5 wrap-anywhere">💬 {exp.memo}</div>
                         )}
                       </td>
 
@@ -739,7 +739,7 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
                           type="button"
                           onClick={(e) => handleToggleSingleStatus(e, exp)}
                           title="クリックで「未精算 ⇄ 精算済」を切り替え"
-                          className={`text-[11px] px-2 py-0.5 rounded-full font-bold transition-all cursor-pointer border ${
+                          className={`text-[11px] px-2 min-h-9 rounded-full font-bold transition-all cursor-pointer border ${
                             isUnsettled
                               ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
                               : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
@@ -758,7 +758,7 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
                               e.stopPropagation();
                               onEditExpense(exp);
                             }}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 transition-colors cursor-pointer"
+                            className="inline-grid min-h-11 min-w-9 place-items-center p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 transition-colors cursor-pointer"
                             title="編集"
                           >
                             <Edit3 className="w-4 h-4" />
@@ -766,7 +766,7 @@ export const ExpenseListTab: React.FC<ExpenseListTabProps> = ({
                           <button
                             type="button"
                             onClick={(e) => handleDirectDelete(e, exp)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            className="inline-grid min-h-11 min-w-9 place-items-center p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                             title="削除"
                           >
                             <Trash2 className="w-4 h-4" />

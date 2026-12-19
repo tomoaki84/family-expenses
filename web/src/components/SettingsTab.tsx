@@ -47,7 +47,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ settings, onSaveSettin
   };
 
   return (
-    <div className="space-y-5 pb-20">
+    <div className="mx-auto max-w-3xl space-y-5 pb-20 md:pb-8">
       <form onSubmit={handleSave} className="space-y-4">
         {/* デフォルト負担割合 */}
         <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-3">
@@ -105,7 +105,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ settings, onSaveSettin
                   type="button"
                   key={name}
                   onClick={() => setDefaultPayer(name)}
-                  className={`py-2 text-xs font-medium rounded-lg border transition-all ${
+                  className={`py-2 md:min-h-11 text-xs font-medium rounded-lg border transition-all ${
                     defaultPayer === name
                       ? 'bg-sky-50 border-sky-600 text-sky-700 font-bold'
                       : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -128,7 +128,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ settings, onSaveSettin
                   type="button"
                   key={name}
                   onClick={() => setFamilyCardPayer(name)}
-                  className={`py-2 text-xs font-medium rounded-lg border transition-all ${
+                  className={`py-2 md:min-h-11 text-xs font-medium rounded-lg border transition-all ${
                     familyCardPayer === name
                       ? 'bg-sky-50 border-sky-600 text-sky-700 font-bold'
                       : 'border-slate-200 text-slate-600 hover:bg-slate-50'

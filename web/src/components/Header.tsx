@@ -29,17 +29,17 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <>
       {/* 上部ヘッダー */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 md:px-6 py-3 shadow-xs">
-        <div className="max-w-md md:max-w-6xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center space-x-2.5">
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 md:px-6 lg:px-8 py-3 shadow-xs">
+        <div className="max-w-md md:max-w-none mx-auto flex items-center justify-between gap-4 md:flex-wrap md:gap-2 lg:flex-nowrap lg:gap-4">
+          <div className="flex items-center space-x-2.5 md:whitespace-nowrap">
             <span className="text-xl md:text-2xl">💳</span>
             <div>
               <h1 className="text-base md:text-lg font-bold text-slate-900 leading-tight">支出調整</h1>
             </div>
           </div>
 
-          {/* PC用 水平タブナビゲーション */}
-          <nav className="hidden md:flex items-center space-x-1 bg-slate-100 p-1 rounded-xl">
+          {/* タブレット・PC用 水平タブナビゲーション */}
+          <nav aria-label="メインナビゲーション" className="hidden md:flex md:order-last md:w-full lg:order-0 lg:w-auto items-center gap-1 bg-slate-100 p-1 rounded-xl">
             {TAB_IDS.map((id) => {
               const { label, icon: Icon } = tabs[id];
               const isActive = activeTab === id;
@@ -47,7 +47,8 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   key={id}
                   onClick={() => setActiveTab(id)}
-                  className={`flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex min-h-11 flex-1 lg:flex-none items-center justify-center space-x-1.5 whitespace-nowrap px-2.5 py-1.5 lg:px-4 rounded-lg text-xs lg:text-sm font-semibold transition-all ${
                     isActive
                       ? 'bg-white text-sky-700 shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
@@ -64,13 +65,13 @@ export const Header: React.FC<HeaderProps> = ({
             {onRegister && (
               <button
                 onClick={onRegister}
-                className={`${isRecipes ? 'inline-flex' : 'hidden md:inline-flex'} items-center space-x-1 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-2xs transition-colors cursor-pointer`}
+                className={`${isRecipes ? 'inline-flex' : 'hidden md:inline-flex'} items-center space-x-1 md:min-h-11 md:whitespace-nowrap bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-2xs transition-colors cursor-pointer`}
               >
                 <Plus className="w-4 h-4" />
-                <span>{isRecipes ? 'レシピ登録' : '新規登録 (モーダル)'}</span>
+                <span>{isRecipes ? 'レシピ登録' : '新規登録'}</span>
               </button>
             )}
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="inline-flex items-center md:whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
               LINE連携中
             </span>
           </div>

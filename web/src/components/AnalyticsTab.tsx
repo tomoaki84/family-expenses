@@ -113,7 +113,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ expenses }) => {
           <button
             type="button"
             onClick={() => setSelectedMonth(null)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 md:min-h-11 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               selectedMonth === null
                 ? 'bg-sky-600 text-white shadow-2xs'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -126,7 +126,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ expenses }) => {
               key={m}
               type="button"
               onClick={() => setSelectedMonth((prev) => (prev === m ? null : m))}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 md:min-h-11 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                 selectedMonth === m
                   ? 'bg-sky-600 text-white shadow-2xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -187,16 +187,16 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ expenses }) => {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-5">
         {/* 月別推移グラフ */}
-        <div className="bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-2xs">
+        <div className="min-w-0 bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               月別支出推移 (直近6ヶ月)
             </h2>
             <span className="text-[11px] text-slate-400">※棒をクリックで月を選択</span>
           </div>
-          <div className="h-64 md:h-72 w-full">
+          <div className="h-64 md:h-80 w-full">
             {monthlyData.length === 0 ? (
               <div className="h-full flex items-center justify-center text-xs text-slate-400">
                 データがありません
@@ -255,7 +255,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ expenses }) => {
         </div>
 
         {/* カテゴリ別内訳 */}
-        <div className="bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-2xs">
+        <div className="min-w-0 bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               {formattedSelectedMonth
@@ -268,7 +268,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ expenses }) => {
               </span>
             )}
           </div>
-          <div className="h-60 md:h-64 w-full">
+          <div className="h-60 md:h-80 w-full">
             {categoryData.length === 0 ? (
               <div className="h-full flex items-center justify-center text-xs text-slate-400">
                 該当する支出データがありません

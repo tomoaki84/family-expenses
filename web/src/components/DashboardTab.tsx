@@ -159,9 +159,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   };
 
   return (
-    <div className="space-y-5 md:space-y-0 md:grid md:grid-cols-12 md:gap-6 pb-20 md:pb-8 items-start">
+    <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 pb-20 md:pb-8 items-start">
       {/* 左カラム（PC時 5/12）：要精算カード & 今月のサマリー */}
-      <div className="space-y-5 md:col-span-5">
+      <div className="space-y-5 lg:col-span-5 min-w-0">
         {/* 1. 要精算額 ハイライトカード */}
         <div className="bg-linear-to-br from-sky-600 to-indigo-700 text-white rounded-2xl p-5 shadow-lg relative overflow-hidden">
           <div className="absolute top-0 right-0 translate-x-4 -translate-y-4 w-28 h-28 bg-white/10 rounded-full blur-xl pointer-events-none" />
@@ -298,7 +298,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       </div>
 
       {/* 右カラム（PC時 7/12）：直近の未精算支出 */}
-      <div className="bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-2xs md:col-span-7">
+      <div className="bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-2xs lg:col-span-7 min-w-0">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-1">
             <Receipt className="w-3.5 h-3.5 text-slate-400" />

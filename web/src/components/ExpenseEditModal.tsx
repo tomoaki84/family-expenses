@@ -108,20 +108,20 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
-      <div className="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto">
+      <div className="bg-white w-full max-w-lg md:max-w-xl rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-4 flex items-center justify-between z-10">
           <h2 className="text-base font-bold text-slate-800">
             {expense?.id ? '支出の編集' : '支出の新規登録'}
           </h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            className="p-1 md:min-h-11 md:min-w-11 md:grid md:place-items-center rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 md:[&_:is(input,select,button)]:min-h-11">
           {/* 日付 */}
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">日付</label>
