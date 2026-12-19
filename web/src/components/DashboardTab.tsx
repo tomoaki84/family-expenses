@@ -1,9 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { calculateJointAccountDeposit } from '../lib/calculator';
+import { calculateItemAdjustment, calculateJointAccountDeposit } from '../lib/calculator';
 import { Expense, NetSettlement, SettlementMethod } from '../lib/types';
 import { ArrowRight, CheckCircle2, Plus, Receipt, Sparkles, Trash2, Edit3 } from 'lucide-react';
+
+const recentExpenseCount = 10;
+
+function formatYen(amount: number) {
+  return `¥${amount.toLocaleString('ja-JP')}`;
+}
 
 interface DashboardTabProps {
   expenses: Expense[];
@@ -26,6 +32,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 }) => {
   const [isSettling, setIsSettling] = useState(false);
   const [settlementMethod, setSettlementMethod] = useState<SettlementMethod>('direct');
+  const [showAllUnsettled, setShowAllUnsettled] = useState(false);
   const deposit = settlementMethod === 'joint-account' ? calculateJointAccountDeposit(settlement) : null;
   const paymentDirection = deposit ? `${deposit.payer} → 共同口座` : settlement.direction;
   const paymentAmount = deposit?.amount ?? settlement.amount;
@@ -37,14 +44,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const thisMonthTomoaki = thisMonthExpenses.reduce((sum, e) => sum + e.tomoaki_amount, 0);
   const thisMonthYasuko = thisMonthExpenses.reduce((sum, e) => sum + e.yasuko_amount, 0);
 
-  // 未精算の直近支出（最大10件）
-  const unsettledList = expenses
-    .filter((e) => e.settlement_status === '未精算')
-    .slice(0, 10);
+  const unsettledList = expenses.filter((e) => e.settlement_status === '未精算');
+  const visibleUnsettled = showAllUnsettled ? unsettledList : unsettledList.slice(0, recentExpenseCount);
 
   const handleSettleClick = async () => {
     if (settlement.amount === 0) {
-      alert('現在、未精算の支出はありません。');
       return;
     }
     const paymentMethod = deposit ? '共同口座への入金' : '直接送金';
@@ -94,9 +98,34 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </span>
           </div>
 
-          {settlement.amount > 0 ? (
-            <div>
-              <fieldset disabled={isSettling} className="mb-4">
+          <div>
+            <div className="text-xs text-sky-100">差し引きの精算額</div>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <div className="text-3xl font-extrabold tabular-nums tracking-tight">{formatYen(settlement.amount)}</div>
+              <div className="text-base font-bold text-amber-200">
+                {settlement.amount > 0 ? settlement.direction.replace('➔', '→') : '送金不要'}
+              </div>
+            </div>
+          </div>
+
+          {settlement.unsettledCount > 0 ? (
+            <dl className="mt-3 space-y-1.5 rounded-xl bg-slate-950/20 px-3 py-2.5 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-sky-100">康子 → 智明の合計</dt>
+                <dd className="font-semibold tabular-nums">{formatYen(settlement.yasukoToTomoaki)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-sky-100">智明 → 康子の合計</dt>
+                <dd className="font-semibold tabular-nums">{formatYen(settlement.tomoakiToYasuko)}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="mt-2 text-xs text-sky-100">未精算の明細はありません</p>
+          )}
+
+          {settlement.amount > 0 && (
+            <>
+              <fieldset disabled={isSettling} className="mt-4">
                 <legend className="mb-1.5 text-xs text-sky-100">精算方法</legend>
                 <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/20 p-1">
                   <label className="cursor-pointer">
@@ -109,35 +138,26 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   </label>
                 </div>
               </fieldset>
-              <div className="text-xs text-sky-100 mb-1">{deposit ? '入金先と入金額' : '送金先と送金額'}</div>
-              <div className="text-xl font-bold tracking-tight mb-1 text-amber-200 flex items-center space-x-2">
-                <span>{paymentDirection}</span>
-              </div>
-              <div className="text-3xl font-extrabold tracking-tight mt-1">
-                ¥{paymentAmount.toLocaleString()}
-              </div>
               {deposit && (
-                <p className="mt-2 text-xs leading-relaxed text-sky-100">
-                  入金を智明60%・康子40%の共有資金とし、{deposit.recipient}の持分（{deposit.recipientShare}%）で精算額 ¥{settlement.amount.toLocaleString()} を相殺します。
-                </p>
+                <div className="mt-3 border-t border-white/20 pt-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <span className="text-sm font-semibold text-sky-100">{paymentDirection}</span>
+                    <span className="text-lg font-bold tabular-nums">入金額 {formatYen(paymentAmount)}</span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-sky-100">
+                    精算額 {formatYen(settlement.amount)} ÷ {deposit.recipient}の持分 {deposit.recipientShare}%（円単位に四捨五入）
+                  </p>
+                </div>
               )}
-            </div>
-          ) : (
-            <div className="py-2">
-              <div className="text-2xl font-bold text-sky-100">貸し借りなし</div>
-              <p className="text-xs text-sky-200 mt-1">すべての精算が完了しています ✨</p>
-            </div>
-          )}
-
-          {settlement.amount > 0 && (
-            <button
-              onClick={handleSettleClick}
-              disabled={isSettling}
-              className="mt-4 w-full bg-white text-sky-700 hover:bg-sky-50 active:scale-[0.99] font-bold text-sm py-2.5 px-4 rounded-xl shadow-xs transition-all flex items-center justify-center space-x-1 disabled:opacity-50 cursor-pointer"
-            >
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>{isSettling ? '処理中...' : '精算済みにする（一括完了）'}</span>
-            </button>
+              <button
+                onClick={handleSettleClick}
+                disabled={isSettling}
+                className="mt-4 w-full bg-white text-sky-700 hover:bg-sky-50 active:scale-[0.99] font-bold text-sm py-2.5 px-4 rounded-xl shadow-xs transition-all flex items-center justify-center space-x-1 disabled:opacity-50 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <span>{isSettling ? '処理中...' : '精算済みにする（一括完了）'}</span>
+              </button>
+            </>
           )}
         </div>
 
@@ -202,66 +222,83 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {unsettledList.map((exp) => (
-              <div
-                key={exp.id}
-                onClick={() => onEditExpense(exp)}
-                className="py-3 flex items-center justify-between cursor-pointer hover:bg-slate-50/80 -mx-2 px-2 rounded-lg transition-colors group"
-              >
-                <div>
-                  <div className="font-medium text-slate-900 text-sm flex items-center space-x-1.5">
-                    <span>{exp.title}</span>
-                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-normal">
-                      {exp.payer}
-                    </span>
-                    {exp.category && (
-                      <span className="hidden sm:inline text-[10px] text-slate-400">
-                        · {exp.category}
+            {visibleUnsettled.map((exp) => {
+              const { tomoakiAdj } = calculateItemAdjustment(exp);
+              const adjustmentDirection = tomoakiAdj > 0 ? '智明 → 康子' : '康子 → 智明';
+              return (
+                <div
+                  key={exp.id}
+                  onClick={() => onEditExpense(exp)}
+                  className="py-3 flex items-center justify-between cursor-pointer hover:bg-slate-50/80 -mx-2 px-2 rounded-lg transition-colors group"
+                >
+                  <div>
+                    <div className="font-medium text-slate-900 text-sm flex items-center space-x-1.5">
+                      <span>{exp.title}</span>
+                      <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-normal">
+                        {exp.payer}
                       </span>
+                      {exp.category && (
+                        <span className="hidden sm:inline text-[10px] text-slate-400">
+                          · {exp.category}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      {exp.date} · 割合 {exp.split_ratio}
+                      {exp.memo && <span className="ml-2 text-slate-400">💬 {exp.memo}</span>}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-3">
+                    <div className="text-right">
+                      <div className="font-bold text-slate-900 text-sm">
+                        ¥{exp.amount.toLocaleString()}
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        智: {formatYen(exp.tomoaki_amount)} / 康: {formatYen(exp.yasuko_amount)}
+                      </div>
+                      <div className="mt-1 whitespace-nowrap text-xs font-medium tabular-nums text-sky-800">
+                        {tomoakiAdj === 0 ? '調整なし' : `${adjustmentDirection} ${formatYen(Math.abs(tomoakiAdj))}`}
+                      </div>
+                    </div>
+                    {onDeleteExpense && (
+                      <div className="hidden md:flex items-center space-x-1 opacity-70 group-hover:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditExpense(exp);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 cursor-pointer"
+                          title="編集"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDirectDelete(e, exp)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          title="削除"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    {exp.date} · 割合 {exp.split_ratio}
-                    {exp.memo && <span className="ml-2 text-slate-400">💬 {exp.memo}</span>}
-                  </div>
                 </div>
-
-                <div className="flex items-center space-x-3">
-                  <div className="text-right">
-                    <div className="font-bold text-slate-900 text-sm">
-                      ¥{exp.amount.toLocaleString()}
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      智: ¥{exp.tomoaki_amount.toLocaleString()} / 康: ¥{exp.yasuko_amount.toLocaleString()}
-                    </div>
-                  </div>
-                  {onDeleteExpense && (
-                    <div className="hidden md:flex items-center space-x-1 opacity-70 group-hover:opacity-100 transition-opacity">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditExpense(exp);
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 cursor-pointer"
-                        title="編集"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDirectDelete(e, exp)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        title="削除"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
+        )}
+        {unsettledList.length > recentExpenseCount && (
+          <button
+            type="button"
+            aria-expanded={showAllUnsettled}
+            onClick={() => setShowAllUnsettled((showAll) => !showAll)}
+            className="mt-3 w-full cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-50"
+          >
+            {showAllUnsettled ? `直近${recentExpenseCount}件に戻す` : `未精算の明細をすべて表示（${unsettledList.length}件）`}
+          </button>
         )}
       </div>
     </div>

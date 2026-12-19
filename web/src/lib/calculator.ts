@@ -87,7 +87,8 @@ export function calculateNetSettlement(
   unsettledExpenses: Expense[],
   _familyCardPayer = '智明'
 ): NetSettlement {
-  let netTomoakiToYasuko = 0; // プラスなら智明が康子に払う、マイナスなら康子が智明に払う
+  let tomoakiToYasuko = 0;
+  let yasukoToTomoaki = 0;
   let totalExpenses = 0;
   let tomoakiTotalShare = 0;
   let yasukoTotalShare = 0;
@@ -98,37 +99,28 @@ export function calculateNetSettlement(
     yasukoTotalShare += exp.yasuko_amount;
 
     const { tomoakiAdj } = calculateItemAdjustment(exp);
-    netTomoakiToYasuko += tomoakiAdj;
+    tomoakiToYasuko += Math.max(tomoakiAdj, 0);
+    yasukoToTomoaki += Math.max(-tomoakiAdj, 0);
   }
 
-  if (netTomoakiToYasuko < 0) {
-    return {
-      direction: '康子 ➔ 智明',
-      amount: -netTomoakiToYasuko,
-      unsettledCount: unsettledExpenses.length,
-      totalExpenses,
-      tomoakiTotalShare,
-      yasukoTotalShare
-    };
-  } else if (netTomoakiToYasuko > 0) {
-    return {
-      direction: '智明 ➔ 康子',
-      amount: netTomoakiToYasuko,
-      unsettledCount: unsettledExpenses.length,
-      totalExpenses,
-      tomoakiTotalShare,
-      yasukoTotalShare
-    };
-  } else {
-    return {
-      direction: '精算なし',
-      amount: 0,
-      unsettledCount: unsettledExpenses.length,
-      totalExpenses,
-      tomoakiTotalShare,
-      yasukoTotalShare
-    };
+  const difference = tomoakiToYasuko - yasukoToTomoaki;
+  let direction: NetSettlement['direction'] = '精算なし';
+  if (difference > 0) {
+    direction = '智明 ➔ 康子';
+  } else if (difference < 0) {
+    direction = '康子 ➔ 智明';
   }
+
+  return {
+    direction,
+    amount: Math.abs(difference),
+    unsettledCount: unsettledExpenses.length,
+    tomoakiToYasuko,
+    yasukoToTomoaki,
+    totalExpenses,
+    tomoakiTotalShare,
+    yasukoTotalShare,
+  };
 }
 
 export function calculateJointAccountDeposit(settlement: NetSettlement) {

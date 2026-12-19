@@ -63,6 +63,8 @@ describe('calculateNetSettlement', () => {
     const net = calculateNetSettlement(dummyExpenses as Expense[]);
     expect(net.direction).toBe('康子 ➔ 智明');
     expect(net.amount).toBe(1000);
+    expect(net.yasukoToTomoaki).toBe(4000);
+    expect(net.tomoakiToYasuko).toBe(3000);
   });
 
   it('家族カード決済（6:4）は既に6:4共有資金のため精算なしになること', () => {
@@ -110,6 +112,21 @@ describe('calculateNetSettlement', () => {
     const net = calculateNetSettlement(dummyExpenses as Expense[]);
     expect(net.direction).toBe('康子 ➔ 智明');
     expect(net.amount).toBe(60000);
+  });
+
+  it('返金と家族カードの調整が相殺しても、方向別の合計が残ること', () => {
+    const net = calculateNetSettlement([
+      { payer: '智明', amount: -1000, tomoaki_amount: -600, yasuko_amount: -400 },
+      { payer: '家族カード', amount: 1000, tomoaki_amount: 200, yasuko_amount: 800 },
+    ] as Expense[]);
+
+    expect(net).toMatchObject({
+      direction: '精算なし',
+      amount: 0,
+      unsettledCount: 2,
+      tomoakiToYasuko: 400,
+      yasukoToTomoaki: 400,
+    });
   });
 });
 

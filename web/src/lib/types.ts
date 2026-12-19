@@ -47,6 +47,8 @@ export interface NetSettlement {
   direction: '康子 ➔ 智明' | '智明 ➔ 康子' | '精算なし';
   amount: number;
   unsettledCount: number;
+  tomoakiToYasuko: number;
+  yasukoToTomoaki: number;
   totalExpenses: number;
   tomoakiTotalShare: number;
   yasukoTotalShare: number;
