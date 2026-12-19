@@ -4,6 +4,8 @@ export type SplitRatio = '6:4' | '5:5' | '1:2' | '智明全額' | '康子全額'
 
 export type SettlementStatus = '未精算' | '精算済';
 
+export type SettlementMethod = 'direct' | 'joint-account';
+
 export type EntryType = 'expense' | 'income_offset' | 'kotora_charge' | 'kotora_settle';
 
 export interface Expense {

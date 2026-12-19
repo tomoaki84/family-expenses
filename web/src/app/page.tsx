@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Expense, AppSetting, NetSettlement } from '../lib/types';
-import { calculateNetSettlement } from '../lib/calculator';
+import { Expense, AppSetting, NetSettlement, SettlementMethod } from '../lib/types';
+import { calculateJointAccountDeposit, calculateNetSettlement } from '../lib/calculator';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Header } from '../components/Header';
 import { DashboardTab } from '../components/DashboardTab';
@@ -143,7 +143,7 @@ function MainContent() {
   const settlement: NetSettlement = calculateNetSettlement(unsettledList);
 
   // 一括精算処理
-  const handleSettleAll = async () => {
+  const handleSettleAll = async (method: SettlementMethod) => {
     if (!isSupabaseConfigured()) {
       setExpenses((prev) =>
         prev.map((e) => (e.settlement_status === '未精算' ? { ...e, settlement_status: '精算済' } : e))
@@ -155,12 +155,14 @@ function MainContent() {
       const ids = unsettledList.map((e) => e.id);
       if (ids.length === 0) return;
 
-      // 履歴テーブルに記録
-      await supabase.from('settlement_history').insert({
+      const deposit = method === 'joint-account' ? calculateJointAccountDeposit(settlement) : null;
+      const { data: history, error: historyError } = await supabase.from('settlement_history').insert({
         direction: settlement.direction,
         settlement_amount: settlement.amount,
         expense_count: ids.length,
-      });
+        memo: deposit ? `共同口座入金（${deposit.payer} → 共同口座） ¥${deposit.amount.toLocaleString('ja-JP')}` : null,
+      }).select('id').single();
+      if (historyError) throw historyError;
 
       // 支出を一括更新
       const { error } = await supabase
@@ -168,7 +170,11 @@ function MainContent() {
         .update({ settlement_status: '精算済' })
         .in('id', ids);
 
-      if (error) throw error;
+      if (error) {
+        const { error: cleanupError } = await supabase.from('settlement_history').delete().eq('id', history.id);
+        if (cleanupError) console.error('Failed to remove incomplete settlement history:', cleanupError);
+        throw error;
+      }
       await fetchData();
     } catch (err) {
       console.error('Settle failed:', err);

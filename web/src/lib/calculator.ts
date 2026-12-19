@@ -131,3 +131,18 @@ export function calculateNetSettlement(
   }
 }
 
+export function calculateJointAccountDeposit(settlement: NetSettlement) {
+  if (settlement.direction === '精算なし') return null;
+
+  const tomoakiReceives = settlement.direction === '康子 ➔ 智明';
+  const recipientShare = tomoakiReceives ? 60 : 40;
+
+  // 入金のうち、相手の持分が直接送金と同じ精算額になるよう逆算する。
+  return {
+    payer: tomoakiReceives ? '康子' : '智明',
+    recipient: tomoakiReceives ? '智明' : '康子',
+    recipientShare,
+    amount: Math.round((settlement.amount * 100) / recipientShare),
+  };
+}
+

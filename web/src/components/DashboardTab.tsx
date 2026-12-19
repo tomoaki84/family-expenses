@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Expense, NetSettlement } from '../lib/types';
+import { calculateJointAccountDeposit } from '../lib/calculator';
+import { Expense, NetSettlement, SettlementMethod } from '../lib/types';
 import { ArrowRight, CheckCircle2, Plus, Receipt, Sparkles, Trash2, Edit3 } from 'lucide-react';
 
 interface DashboardTabProps {
   expenses: Expense[];
   settlement: NetSettlement;
-  onSettleAll: () => Promise<void>;
+  onSettleAll: (method: SettlementMethod) => Promise<void>;
   onEditExpense: (expense: Expense) => void;
   onAddNewExpense: () => void;
   onDeleteExpense?: (id: string) => Promise<void>;
@@ -24,6 +25,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onNavigateToList,
 }) => {
   const [isSettling, setIsSettling] = useState(false);
+  const [settlementMethod, setSettlementMethod] = useState<SettlementMethod>('direct');
+  const deposit = settlementMethod === 'joint-account' ? calculateJointAccountDeposit(settlement) : null;
+  const paymentDirection = deposit ? `${deposit.payer} → 共同口座` : settlement.direction;
+  const paymentAmount = deposit?.amount ?? settlement.amount;
 
   // 今月の支出集計
   const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
@@ -42,11 +47,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       alert('現在、未精算の支出はありません。');
       return;
     }
-    const confirmMessage = `未精算の支出（${settlement.unsettledCount}件、要精算額 ¥${settlement.amount.toLocaleString()}）を一括で「精算済」にしますか？\n\n※精算完了後は要精算額が 0 円になります。`;
+    const paymentMethod = deposit ? '共同口座への入金' : '直接送金';
+    const confirmMessage = `${paymentMethod}（${paymentDirection}、¥${paymentAmount.toLocaleString()}）は完了しましたか？\n\n未精算の明細 ${settlement.unsettledCount} 件を一括で「精算済」にします。`;
     if (window.confirm(confirmMessage)) {
       setIsSettling(true);
       try {
-        await onSettleAll();
+        await onSettleAll(settlementMethod);
         alert('精算を完了しました！');
       } catch (err) {
         console.error(err);
@@ -90,13 +96,31 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
           {settlement.amount > 0 ? (
             <div>
-              <div className="text-xs text-sky-100 mb-1">振込・送金方向:</div>
+              <fieldset disabled={isSettling} className="mb-4">
+                <legend className="mb-1.5 text-xs text-sky-100">精算方法</legend>
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/20 p-1">
+                  <label className="cursor-pointer">
+                    <input type="radio" name="settlement-method" className="peer sr-only" checked={settlementMethod === 'direct'} onChange={() => setSettlementMethod('direct')} />
+                    <span className="block rounded-lg px-2 py-2 text-center text-sm font-bold peer-checked:bg-white peer-checked:text-sky-800 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-200">直接送金</span>
+                  </label>
+                  <label className="cursor-pointer">
+                    <input type="radio" name="settlement-method" className="peer sr-only" checked={settlementMethod === 'joint-account'} onChange={() => setSettlementMethod('joint-account')} />
+                    <span className="block rounded-lg px-2 py-2 text-center text-sm font-bold peer-checked:bg-white peer-checked:text-sky-800 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-200">共同口座に入金</span>
+                  </label>
+                </div>
+              </fieldset>
+              <div className="text-xs text-sky-100 mb-1">{deposit ? '入金先と入金額' : '送金先と送金額'}</div>
               <div className="text-xl font-bold tracking-tight mb-1 text-amber-200 flex items-center space-x-2">
-                <span>{settlement.direction}</span>
+                <span>{paymentDirection}</span>
               </div>
               <div className="text-3xl font-extrabold tracking-tight mt-1">
-                ¥{settlement.amount.toLocaleString()}
+                ¥{paymentAmount.toLocaleString()}
               </div>
+              {deposit && (
+                <p className="mt-2 text-xs leading-relaxed text-sky-100">
+                  入金を智明60%・康子40%の共有資金とし、{deposit.recipient}の持分（{deposit.recipientShare}%）で精算額 ¥{settlement.amount.toLocaleString()} を相殺します。
+                </p>
+              )}
             </div>
           ) : (
             <div className="py-2">

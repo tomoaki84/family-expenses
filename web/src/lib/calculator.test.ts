@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateSplit, calculateNetSettlement } from './calculator';
+import { calculateJointAccountDeposit, calculateSplit, calculateNetSettlement } from './calculator';
 import { Expense } from './types';
 
 describe('calculateSplit', () => {
@@ -110,5 +110,33 @@ describe('calculateNetSettlement', () => {
     const net = calculateNetSettlement(dummyExpenses as Expense[]);
     expect(net.direction).toBe('康子 ➔ 智明');
     expect(net.amount).toBe(60000);
+  });
+});
+
+describe('calculateJointAccountDeposit', () => {
+  it.each([
+    { payer: '智明', recipient: '智明', depositor: '康子', directAmount: 1694523, depositAmount: 2824205, share: 60 },
+    { payer: '康子', recipient: '康子', depositor: '智明', directAmount: 1001, depositAmount: 2503, share: 40 },
+  ] as const)('$depositor の入金に含まれる $recipient の持分が精算額と一致すること', (example) => {
+    const expense = {
+      payer: example.payer,
+      amount: example.directAmount,
+      tomoaki_amount: example.payer === '康子' ? example.directAmount : 0,
+      yasuko_amount: example.payer === '智明' ? example.directAmount : 0,
+    } as Expense;
+    const deposit = calculateJointAccountDeposit(calculateNetSettlement([expense]));
+
+    expect(deposit).toEqual({
+      payer: example.depositor,
+      recipient: example.recipient,
+      recipientShare: example.share,
+      amount: example.depositAmount,
+    });
+    const { tomoakiAmount, yasukoAmount } = calculateSplit(example.depositAmount, '6:4');
+    expect(example.recipient === '智明' ? tomoakiAmount : yasukoAmount).toBe(example.directAmount);
+  });
+
+  it('精算額がゼロの場合は入金不要になること', () => {
+    expect(calculateJointAccountDeposit(calculateNetSettlement([]))).toBeNull();
   });
 });
